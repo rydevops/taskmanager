@@ -1,8 +1,10 @@
 /**
  * Builds the "Settings" control: a toggle button that shows/hides a settings
- * panel. The panel hosts the import/export backup controls (reusing
- * `buildBackupControls` as-is, see `backupControls.ts`) and a destructive
- * "Reset environment" action that wipes all stored data.
+ * panel. The panel hosts an "Appearance" theme selector (light/dark/system,
+ * see `src/theme.ts`, [issue #31](https://github.com/rydevops/taskmanager/issues/31)),
+ * the import/export backup controls (reusing `buildBackupControls` as-is,
+ * see `backupControls.ts`), and a destructive "Reset environment" action
+ * that wipes all stored data.
  *
  * Implemented as a simple toggled `hidden` panel (not a native `<dialog>`)
  * appended alongside the rest of the app, consistent with the in-page
@@ -12,6 +14,7 @@
  */
 import type { TaskStore } from '../taskStore';
 import { buildBackupControls } from './backupControls';
+import { getThemePreference, setThemePreference, type ThemePreference } from '../theme';
 
 /** Callbacks the host view needs to react to settings-panel actions. */
 export interface SettingsCallbacks {
@@ -121,9 +124,57 @@ function buildResetSection(store: TaskStore, onReset: () => void): HTMLDivElemen
 }
 
 /**
+ * The Light/Dark/System options shown in the theme `<select>`, in display
+ * order. Kept alongside `buildThemeSection` since nothing else needs this
+ * mapping.
+ */
+const THEME_OPTIONS: ReadonlyArray<{ value: ThemePreference; label: string }> = [
+  { value: 'system', label: 'Match system' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+/**
+ * Builds the "Appearance" section: a `<select>` for choosing the Light /
+ * Dark / System theme preference (see `src/theme.ts`, issue #31). Changing
+ * the selection immediately persists and applies the new theme via
+ * `setThemePreference`.
+ */
+function buildThemeSection(): HTMLDivElement {
+  const section = document.createElement('div');
+  section.className = 'settings-panel__theme';
+
+  const heading = document.createElement('h3');
+  heading.textContent = 'Appearance';
+  section.appendChild(heading);
+
+  const label = document.createElement('label');
+  label.className = 'settings-panel__theme-label';
+  label.textContent = 'Theme';
+
+  const select = document.createElement('select');
+  select.className = 'settings-panel__theme-select';
+  for (const option of THEME_OPTIONS) {
+    const optionElement = document.createElement('option');
+    optionElement.value = option.value;
+    optionElement.textContent = option.label;
+    select.appendChild(optionElement);
+  }
+  select.value = getThemePreference();
+  label.appendChild(select);
+  section.appendChild(label);
+
+  select.addEventListener('change', () => {
+    setThemePreference(select.value as ThemePreference);
+  });
+
+  return section;
+}
+
+/**
  * Builds the full settings control: a "Settings" toggle button plus the
- * (initially hidden) settings panel containing backup controls and the
- * reset-environment section.
+ * (initially hidden) settings panel containing the theme selector, backup
+ * controls, and the reset-environment section.
  */
 export function buildSettingsControl(
   store: TaskStore,
@@ -145,6 +196,9 @@ export function buildSettingsControl(
   const heading = document.createElement('h2');
   heading.textContent = 'Settings';
   panel.appendChild(heading);
+
+  const themeSection = buildThemeSection();
+  panel.appendChild(themeSection);
 
   const backupHeading = document.createElement('h3');
   backupHeading.textContent = 'Backup';

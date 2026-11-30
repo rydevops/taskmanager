@@ -1,9 +1,17 @@
 /*
  * Global stylesheet for the Task Manager app (see
  * https://github.com/rydevops/taskmanager/issues/23). A clean, modern light
- * theme with a dark-mode variant via `prefers-color-scheme`. Imported once
- * from `main.ts` (`import './style.css'`); not referenced from `index.html`
- * so other parallel workstreams can keep editing that file freely.
+ * theme with a dark-mode variant. Imported once from `main.ts`
+ * (`import './style.css'`); not referenced from `index.html` so other
+ * parallel workstreams can keep editing that file freely.
+ *
+ * Theme selection (see
+ * https://github.com/rydevops/taskmanager/issues/31): `src/theme.ts` sets
+ * `data-theme="light"` or `data-theme="dark"` on `<html>`, resolving the
+ * user's explicit Settings-panel choice or (if they haven't chosen one)
+ * the OS `prefers-color-scheme` setting. The dark palette below is keyed
+ * off `[data-theme='dark']` rather than the media query directly, so an
+ * explicit user choice always wins over the OS setting.
  *
  * Targets the existing DOM structure/classNames built in `src/ui/*.ts`
  * without renaming anything other workstreams depend on.
@@ -46,25 +54,28 @@
   --header-height: 4rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #0d1117;
-    --color-surface: #161b22;
-    --color-border: #30363d;
-    --color-text: #e6edf3;
-    --color-text-muted: #9ba7b4;
-    --color-accent: #4f8cff;
-    --color-accent-hover: #6ba1ff;
-    --color-danger: #ff7b72;
-    --color-danger-bg: #3d1414;
-    --color-warning: #e3b341;
-    --color-warning-bg: #3a2e0a;
-    --color-warning-border: #9e7b14;
-    --color-overdue: #ff8c84;
-    --color-overdue-bg: #3d1414;
-    --color-overdue-border: #ff7b72;
-    --color-success-bg: #112a18;
-  }
+:root[data-theme='dark'] {
+  --color-bg: #0d1117;
+  --color-surface: #161b22;
+  --color-border: #30363d;
+  --color-text: #e6edf3;
+  --color-text-muted: #9ba7b4;
+  --color-accent: #4f8cff;
+  --color-accent-hover: #6ba1ff;
+  --color-danger: #ff7b72;
+  --color-danger-bg: #3d1414;
+  --color-warning: #e3b341;
+  --color-warning-bg: #3a2e0a;
+  --color-warning-border: #9e7b14;
+  --color-overdue: #ff8c84;
+  --color-overdue-bg: #3d1414;
+  --color-overdue-border: #ff7b72;
+  --color-success-bg: #112a18;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 * {
@@ -275,6 +286,24 @@ textarea {
   margin: 0.5rem 0 0;
   font-size: 0.95rem;
   color: var(--color-text-muted);
+}
+
+.settings-panel__theme {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.settings-panel__theme-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.settings-panel__theme-select {
+  flex: 0 0 auto;
 }
 
 .settings-panel__reset {
