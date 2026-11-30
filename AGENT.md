@@ -92,6 +92,15 @@ project (no UI framework yet). Build/tooling choices, as required by
   and then `scripts/copy-build.js`, which copies `dist/` into `build/` per
   the folder-structure rules above. Neither `dist/` nor `build/` output is
   committed by this change — they are generated locally/by CI.
+- **Continuous Integration:** [GitHub Actions](https://github.com/features/actions)
+  workflow at `.github/workflows/ci.yml` (see
+  [issue #12](https://github.com/rydevops/taskmanager/issues/12)). It
+  triggers on every `push` and `pull_request`, checks out the repo, reads
+  the Node.js version from `.nvmrc` (kept in sync with the `engines` field
+  in `package.json`), sets up Node with `actions/setup-node` (with npm
+  caching), runs `npm ci`, and then runs `npm run lint`, `npm run
+  typecheck`, `npm test`, and `npm run build` as separate steps so a
+  failure is clearly attributable to the stage that caused it.
 
 ## House Rules
 
@@ -150,6 +159,14 @@ As of [issue #4](https://github.com/rydevops/taskmanager/issues/4):
   format:check`, and `npm test` all pass. No PWA features (service worker,
   storage, import/export) have been implemented yet.
 
+As of [issue #12](https://github.com/rydevops/taskmanager/issues/12):
+
+- A GitHub Actions CI workflow was added at `.github/workflows/ci.yml`. It
+  runs on every `push` and `pull_request`, and runs `npm ci` followed by
+  `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` as
+  separate steps, using the Node.js version from `.nvmrc`. See the updated
+  **Tooling** section above for details.
+
 ## Next Steps (for the next agent)
 
 The following have **not** been implemented yet and are good candidates for
@@ -165,8 +182,6 @@ follow-up issues/PRs:
 - Implement a "beforeunload"/exit prompt offering to export a backup.
 - Implement a service-worker based version-check that prompts the user to
   reload when a new version is available.
-- Set up CI to run `npm run lint`, `npm run typecheck`, `npm test`, and
-  `npm run build` on every change.
 - Set up GitHub Pages deployment from the `build/` folder (produced by
   `npm run build`).
 - Add more unit tests and browser-based tests under `test/` as real
