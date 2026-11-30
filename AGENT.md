@@ -215,6 +215,46 @@ Implemented in [issue #10](https://github.com/rydevops/taskmanager/issues/10)
   registered, that a backup is exported when tasks exist, and that no
   export happens when the task list is empty.
 
+## Styling & Due-Date Emphasis
+
+Implemented as part of [issue #23](https://github.com/rydevops/taskmanager/issues/23)
+(the "modern styling + due-date emphasis" slice):
+
+- **Stylesheet:** `src/style.css` is a single global stylesheet imported
+  once from `src/main.ts` (`import './style.css'`) — the standard Vite way
+  to pull in global CSS, so it is automatically bundled/hashed by
+  `vite build` with no changes needed to `index.html`. It defines a modern
+  light theme (CSS custom properties on `:root`) with a `prefers-color-
+  scheme: dark` override, styles every existing DOM class used by
+  `src/ui/*.ts` (forms, buttons, the task list/items, backup controls,
+  nested sub-tasks), gives the priority `<select>` color coding via
+  `:has(option[value=...]:checked)` (with per-`<option>` color as a
+  graceful fallback in browsers without `:has()` support), and includes a
+  mobile-friendly responsive breakpoint.
+- **`src/vite-env.d.ts`** gained a
+  `/// <reference types="vite/client" />` directive (it previously only
+  referenced `vite-plugin-pwa/client`) so `tsc --noEmit` recognizes the
+  side-effect `import './style.css'` in strict mode.
+- **Due-date visual emphasis:** `src/dueStatus.ts` (pre-existing pure logic)
+  classifies a task as `'none' | 'upcoming' | 'due-soon' | 'overdue'` via
+  `getDueStatus(task, now)`. `src/ui/taskItem.ts`'s `buildTaskItem` now adds
+  a matching `task-item--due-soon` / `task-item--overdue` (or `--upcoming`)
+  class to the task's `<li class="task-item">` right next to the existing
+  `task-item--completed` class. `.task-item--due-soon` gets a warm
+  accent/warning treatment; `.task-item--overdue` is styled noticeably more
+  strongly (a red/danger accent) so overdue, incomplete tasks stand out
+  clearly from merely due-soon ones. Completed tasks never get either class
+  (per `getDueStatus`'s existing behavior, since a completed task is no
+  longer actionable).
+- **Testing:** `test/ui.test.ts` gained a `renderApp due-date emphasis`
+  suite covering an overdue task, a due-soon task (due today and due in 2
+  days), a task due further out (no emphasis class), and a completed task
+  that would otherwise be overdue (no emphasis class) — all computed via
+  relative day offsets from `new Date()` rather than hardcoded dates, so the
+  tests remain stable over time.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
+
 ## Deployment
 
 The app is deployed to **GitHub Pages** via the `deploy.yml` GitHub Actions
@@ -475,6 +515,19 @@ As a CI fix on [PR #21](https://github.com/rydevops/taskmanager/pull/21):
   `undefined` and `.bind` threw. Fixed by bumping `.nvmrc` and the
   `engines.node` field in `package.json` to `>=26` (see **Tooling** above),
   matching a Node version `jsdom`/`undici` actually support.
+
+As part of [issue #23](https://github.com/rydevops/taskmanager/issues/23)
+(styling/theme + due-date emphasis slice):
+
+- A modern global stylesheet (`src/style.css`) was added and wired up via
+  `import './style.css'` in `src/main.ts`; see the new **Styling &
+  Due-Date Emphasis** section above for full details.
+- `src/ui/taskItem.ts` now adds a `task-item--due-soon`/`task-item--overdue`
+  class to each task's `<li>` based on `getDueStatus` from the pre-existing
+  `src/dueStatus.ts`, and those classes are styled to visually stand out
+  (overdue more strongly than due-soon).
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
 
 ## Next Steps (for the next agent)
 

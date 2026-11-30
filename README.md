@@ -31,6 +31,11 @@ locally in your browser — no server or account required.
   up-to-date backup on disk. Browsers don't allow a custom "export before
   you go?" dialog on exit, so this happens silently instead of via a prompt
   you'd need to respond to — see [AGENT.md](./AGENT.md#exit-prompt) for why.
+- **Modern styling & due-date emphasis** — the app ships with a cohesive
+  light/dark theme (`src/style.css`), and tasks due within 3 days are
+  highlighted with a warm accent, with overdue (incomplete) tasks
+  highlighted even more strongly — see
+  [AGENT.md](./AGENT.md#styling--due-date-emphasis) for details.
 
 > **Status:** Local task storage, a basic task list UI
 > (add/edit/delete/complete, per
@@ -40,7 +45,9 @@ locally in your browser — no server or account required.
 > PWA/service worker support with an update-notification prompt (per
 > [issue #11](https://github.com/rydevops/taskmanager/issues/11)), and an
 > automatic exit backup (per
-> [issue #10](https://github.com/rydevops/taskmanager/issues/10)) are all
+> [issue #10](https://github.com/rydevops/taskmanager/issues/10)), and a
+> modern visual style with due-date emphasis (per
+> [issue #23](https://github.com/rydevops/taskmanager/issues/23)) are all
 > implemented. See [AGENT.md](./AGENT.md) for the current status and
 > planned next steps.
 

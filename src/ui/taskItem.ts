@@ -5,6 +5,7 @@
  */
 import { createTaskReference, type Task, type TaskPriority } from '../task';
 import type { TaskStore } from '../taskStore';
+import { getDueStatus } from '../dueStatus';
 import { buildPrioritySelect, buildTaskForm } from './taskForm';
 
 /** Builds the `<li>` for `task`, recursively including its sub-tasks. */
@@ -13,6 +14,11 @@ export function buildTaskItem(task: Task, store: TaskStore, onChanged: () => voi
   item.className = 'task-item';
   if (task.completed) {
     item.classList.add('task-item--completed');
+  }
+  // Visually emphasize due-soon/overdue tasks (see `dueStatus.ts`, issue #23).
+  const dueStatus = getDueStatus(task);
+  if (dueStatus !== 'none') {
+    item.classList.add(`task-item--${dueStatus}`);
   }
 
   const mainRow = document.createElement('div');
@@ -132,7 +138,11 @@ function buildDatesRow(task: Task, store: TaskStore, onChanged: () => void): HTM
   return row;
 }
 
-function buildReferencesSection(task: Task, store: TaskStore, onChanged: () => void): HTMLDivElement {
+function buildReferencesSection(
+  task: Task,
+  store: TaskStore,
+  onChanged: () => void,
+): HTMLDivElement {
   const section = document.createElement('div');
   section.className = 'task-item__references';
 
