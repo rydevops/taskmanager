@@ -244,13 +244,22 @@ followed by every agent:
 4. **Once changes are committed, the branch must be pushed to the remote and
    a pull request opened.** The PR description must state which issue (a
    feature or a bug) it addresses.
-5. **README.md must be updated for any change** that affects what the
+5. **No pull request may be auto-merged into `main`.** Merging into `main`
+   is always a manual, explicit action taken by a maintainer, regardless of
+   CI status or review approvals. If a set of related PRs needs to be
+   combined before that manual merge, they may be automatically merged into
+   a designated **primary PR** (tied to a primary tracking issue) — but the
+   primary PR/branch itself must still be merged into `main` manually, never
+   automatically. No automation (GitHub Actions, auto-merge settings, bots,
+   etc.) in this repository may be configured to merge any branch into
+   `main` automatically.
+6. **README.md must be updated for any change** that affects what the
    application is, what features it includes, or how to use it.
-6. **AGENT.md must be updated for any change**, with enough detail that a
+7. **AGENT.md must be updated for any change**, with enough detail that a
    brand new agent could pick up the project without any other context.
-7. **CLAUDE.md should not need to be updated** unless additional references
+8. **CLAUDE.md should not need to be updated** unless additional references
    for Claude models are specifically requested.
-8. **When in doubt about the requested activity, ask questions** rather than
+9. **When in doubt about the requested activity, ask questions** rather than
    guessing at intent.
 
 ## Current Status
@@ -433,6 +442,18 @@ of [issue #5](https://github.com/rydevops/taskmanager/issues/5)):
   [issue #5](https://github.com/rydevops/taskmanager/issues/5) except
   replacing the placeholder PWA icons with real branded artwork, which
   remains open pending design assets (see Next Steps).
+
+As of [issue #20](https://github.com/rydevops/taskmanager/issues/20):
+
+- Added **House Rule 5** (see **House Rules** above): no pull request may be
+  auto-merged into `main`; merging into `main` is always a manual,
+  maintainer-performed step. Related PRs may be auto-merged into a
+  designated primary PR/branch tied to a primary tracking issue, but that
+  primary PR must still be merged into `main` manually.
+- No repository automation currently performs auto-merging (there is no
+  auto-merge workflow, bot, or branch-protection auto-merge setting
+  configured), so this change is documentation-only, establishing the rule
+  for any future automation that might otherwise be added.
 
 ## Next Steps (for the next agent)
 
