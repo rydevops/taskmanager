@@ -476,6 +476,51 @@ As a CI fix on [PR #21](https://github.com/rydevops/taskmanager/pull/21):
   `engines.node` field in `package.json` to `>=26` (see **Tooling** above),
   matching a Node version `jsdom`/`undici` actually support.
 
+As of [issue #23](https://github.com/rydevops/taskmanager/issues/23)
+(settings page):
+
+- A dedicated **Settings page** has been added (`src/ui/settings.ts`,
+  `buildSettingsControl`): a "Settings" button in `renderApp`'s header
+  toggles a panel (a simple toggled `hidden` `<div>`, not a native
+  `<dialog>`, for consistency with the in-page banner style used by
+  `updatePrompt.ts` rather than native browser dialogs). The panel has its
+  own "Close" button in addition to the toggle.
+- The backup export/import controls previously rendered inline above the
+  add-task form have been **moved into the Settings panel**. `src/ui.ts` no
+  longer renders `buildBackupControls` directly; `settings.ts` imports and
+  calls the existing `buildBackupControls` from `backupControls.ts`
+  unchanged (same `.backup-controls__*` class names/structure), so no
+  backup logic was duplicated.
+- The Settings panel also adds a destructive **"Reset environment"**
+  action that wipes the entire local "database" (everything under the
+  `taskmanager.tasks` `localStorage` key): `TaskStore.resetAll()` clears
+  the in-memory task list and calls `storage.ts`'s existing `clearTasks()`.
+  Because this is irreversible, the UI requires two deliberate steps before
+  anything is deleted, and never relies on a blocking native
+  `window.confirm()`:
+  1. A warning message states the action permanently deletes all tasks and
+     cannot be undone; a "Reset environment…" button reveals the
+     confirmation step (it does not delete anything by itself).
+  2. A text input requires typing the exact phrase `DELETE`
+     (`RESET_CONFIRMATION_PHRASE` in `settings.ts`) before the final
+     "Permanently delete all tasks" button becomes enabled; only clicking
+     that enabled button actually calls `resetAll()`.
+  After a successful reset, the Settings panel closes and the host
+  `renderApp` re-renders so the task list immediately reflects the
+  now-empty state.
+- `test/ui.test.ts`'s existing backup-controls tests were updated to open
+  the Settings panel (click `.settings-control__toggle`) before querying
+  `.backup-controls__*` elements, since those controls are no longer
+  visible by default. A new `describe('renderApp settings panel', ...)`
+  block covers: the panel being hidden by default and toggling open/closed
+  via both the toggle and "Close" buttons; that clicking "Reset
+  environment…" without completing the confirmation phrase does **not**
+  delete any data; and that typing `DELETE` and clicking the confirm button
+  clears tasks from both the `TaskStore` and `localStorage`, leaving the
+  task list empty.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
+
 ## Next Steps (for the next agent)
 
 The following have **not** been implemented yet and are good candidates for

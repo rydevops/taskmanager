@@ -132,7 +132,11 @@ function buildDatesRow(task: Task, store: TaskStore, onChanged: () => void): HTM
   return row;
 }
 
-function buildReferencesSection(task: Task, store: TaskStore, onChanged: () => void): HTMLDivElement {
+function buildReferencesSection(
+  task: Task,
+  store: TaskStore,
+  onChanged: () => void,
+): HTMLDivElement {
   const section = document.createElement('div');
   section.className = 'task-item__references';
 

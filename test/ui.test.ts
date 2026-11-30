@@ -76,9 +76,7 @@ describe('renderApp', () => {
     store.addTask({ title: 'Prioritize me' });
     renderApp(container, store);
 
-    const select = container.querySelector<HTMLSelectElement>(
-      '.task-item .task-priority-select',
-    );
+    const select = container.querySelector<HTMLSelectElement>('.task-item .task-priority-select');
     expect(select).not.toBeNull();
     select!.value = 'high';
     select!.dispatchEvent(new Event('change'));
@@ -90,9 +88,7 @@ describe('renderApp', () => {
     store.addTask({ title: 'Has a due date' });
     renderApp(container, store);
 
-    const dueInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label^="Due date for"]',
-    );
+    const dueInput = container.querySelector<HTMLInputElement>('input[aria-label^="Due date for"]');
     expect(dueInput).not.toBeNull();
     dueInput!.value = '2030-05-01';
     dueInput!.dispatchEvent(new Event('change'));
@@ -170,6 +166,14 @@ describe('renderApp backup controls', () => {
     vi.restoreAllMocks();
   });
 
+  function openSettings(): void {
+    const toggle = container.querySelector<HTMLButtonElement>('.settings-control__toggle');
+    if (!toggle) {
+      throw new Error('Settings toggle button not found');
+    }
+    toggle.click();
+  }
+
   function getExportButton(): HTMLButtonElement {
     const button = container.querySelector<HTMLButtonElement>('.backup-controls__export');
     if (!button) {
@@ -194,6 +198,7 @@ describe('renderApp backup controls', () => {
   it('clicking Export triggers a backup download', () => {
     store.addTask({ title: 'Existing task' });
     renderApp(container, store);
+    openSettings();
 
     getExportButton().click();
 
@@ -204,6 +209,7 @@ describe('renderApp backup controls', () => {
   it('importing a valid backup file wipes and restores data, then re-renders', async () => {
     store.addTask({ title: 'Old task' });
     renderApp(container, store);
+    openSettings();
 
     const importedTasks = [createTask({ title: 'Imported task' })];
     const file = new File([serializeBackup(importedTasks)], 'backup.json', {
@@ -222,6 +228,7 @@ describe('renderApp backup controls', () => {
   it('importing an invalid backup file shows an error and leaves data untouched', async () => {
     store.addTask({ title: 'Existing task' });
     renderApp(container, store);
+    openSettings();
 
     const file = new File(['not json{'], 'backup.json', { type: 'application/json' });
     dispatchFileSelection(getImportInput(), file);
@@ -233,5 +240,112 @@ describe('renderApp backup controls', () => {
     });
     expect(store.getTasks()).toHaveLength(1);
     expect(store.getTasks()[0]?.title).toBe('Existing task');
+  });
+});
+
+describe('renderApp settings panel', () => {
+  let container: HTMLDivElement;
+  let store: TaskStore;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    container = document.createElement('div');
+    store = new TaskStore();
+  });
+
+  function getSettingsToggle(): HTMLButtonElement {
+    const button = container.querySelector<HTMLButtonElement>('.settings-control__toggle');
+    if (!button) {
+      throw new Error('Settings toggle button not found');
+    }
+    return button;
+  }
+
+  function getSettingsPanel(): HTMLElement {
+    const panel = container.querySelector<HTMLElement>('.settings-panel');
+    if (!panel) {
+      throw new Error('Settings panel not found');
+    }
+    return panel;
+  }
+
+  it('is hidden by default and opens/closes via the Settings toggle button', () => {
+    renderApp(container, store);
+
+    expect(getSettingsPanel().hidden).toBe(true);
+
+    getSettingsToggle().click();
+    expect(getSettingsPanel().hidden).toBe(false);
+    expect(getSettingsToggle().getAttribute('aria-expanded')).toBe('true');
+
+    getSettingsToggle().click();
+    expect(getSettingsPanel().hidden).toBe(true);
+    expect(getSettingsToggle().getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes via the panel\u2019s Close button', () => {
+    renderApp(container, store);
+
+    getSettingsToggle().click();
+    expect(getSettingsPanel().hidden).toBe(false);
+
+    const closeButton = container.querySelector<HTMLButtonElement>('.settings-panel__close');
+    expect(closeButton).not.toBeNull();
+    closeButton!.click();
+
+    expect(getSettingsPanel().hidden).toBe(true);
+  });
+
+  it('does not delete data when Reset environment is clicked but not confirmed', () => {
+    store.addTask({ title: 'Keep me' });
+    renderApp(container, store);
+    getSettingsToggle().click();
+
+    const revealButton = container.querySelector<HTMLButtonElement>(
+      '.settings-panel__reset-reveal',
+    );
+    expect(revealButton).not.toBeNull();
+    revealButton!.click();
+
+    const confirmButton = container.querySelector<HTMLButtonElement>(
+      '.settings-panel__reset-confirm-button',
+    );
+    expect(confirmButton).not.toBeNull();
+    // Not yet typed the confirmation phrase, so the button remains disabled
+    // and clicking it (even if forced) must not delete anything.
+    expect(confirmButton!.disabled).toBe(true);
+    confirmButton!.click();
+
+    expect(store.getTasks()).toHaveLength(1);
+    expect(window.localStorage.getItem('taskmanager.tasks')).not.toBeNull();
+  });
+
+  it('deletes all tasks from the store and localStorage once the confirmation phrase is typed', () => {
+    store.addTask({ title: 'Task one' });
+    store.addTask({ title: 'Task two' });
+    renderApp(container, store);
+    getSettingsToggle().click();
+
+    container.querySelector<HTMLButtonElement>('.settings-panel__reset-reveal')!.click();
+
+    const confirmInput = container.querySelector<HTMLInputElement>(
+      '.settings-panel__reset-confirm-input',
+    );
+    const confirmButton = container.querySelector<HTMLButtonElement>(
+      '.settings-panel__reset-confirm-button',
+    );
+    expect(confirmInput && confirmButton).toBeTruthy();
+
+    confirmInput!.value = 'DELETE';
+    confirmInput!.dispatchEvent(new Event('input'));
+    expect(confirmButton!.disabled).toBe(false);
+
+    confirmButton!.click();
+
+    expect(store.getTasks()).toHaveLength(0);
+    expect(window.localStorage.getItem('taskmanager.tasks')).toBeNull();
+    expect(container.querySelectorAll('.task-item')).toHaveLength(0);
+    expect(container.querySelector('.task-list__empty')).not.toBeNull();
+    expect(getSettingsPanel().hidden).toBe(true);
   });
 });

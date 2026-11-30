@@ -132,7 +132,11 @@ describe('applyTaskUpdate', () => {
       parentId: 'parent-9',
     });
 
-    const updated = applyTaskUpdate(original, { dueDate: null, reminderDate: null, parentId: null });
+    const updated = applyTaskUpdate(original, {
+      dueDate: null,
+      reminderDate: null,
+      parentId: null,
+    });
 
     expect(updated.dueDate).toBeNull();
     expect(updated.reminderDate).toBeNull();

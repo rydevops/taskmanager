@@ -13,13 +13,16 @@ locally in your browser — no server or account required.
 - **Basic task management** — add a task (title + optional description),
   edit its title/description inline, mark it complete/incomplete, and
   delete it.
-- **Backup export** — click "Export" at any time to download your current
-  data as a `TaskManager-<YYYY-MM-DD>.json` file.
-- **Backup import** — click "Import" and pick a previously exported
-  `TaskManager-<YYYY-MM-DD>.json` file to restore it; importing **wipes**
-  current data and replaces it with the contents of the backup. Invalid or
-  corrupt files are rejected (with an on-screen error) and existing data is
-  left untouched.
+- **Backup export** — open "Settings" and click "Export" at any time to
+  download your current data as a `TaskManager-<YYYY-MM-DD>.json` file.
+- **Backup import** — open "Settings", click "Import", and pick a
+  previously exported `TaskManager-<YYYY-MM-DD>.json` file to restore it;
+  importing **wipes** current data and replaces it with the contents of the
+  backup. Invalid or corrupt files are rejected (with an on-screen error)
+  and existing data is left untouched.
+- **Settings page** — a "Settings" button opens a panel containing the
+  backup export/import controls plus a destructive "Reset environment"
+  action that permanently deletes all stored tasks (see below).
 - **Installable PWA with update notifications** — the app registers a
   service worker (via `vite-plugin-pwa`) and can be installed to your
   device/desktop. Whenever a new version is deployed, the next time you
@@ -40,7 +43,10 @@ locally in your browser — no server or account required.
 > PWA/service worker support with an update-notification prompt (per
 > [issue #11](https://github.com/rydevops/taskmanager/issues/11)), and an
 > automatic exit backup (per
-> [issue #10](https://github.com/rydevops/taskmanager/issues/10)) are all
+> [issue #10](https://github.com/rydevops/taskmanager/issues/10)), and a
+> dedicated Settings page hosting backup export/import plus a destructive
+> "Reset environment" action (part of
+> [issue #23](https://github.com/rydevops/taskmanager/issues/23)) are all
 > implemented. See [AGENT.md](./AGENT.md) for the current status and
 > planned next steps.
 
@@ -97,7 +103,8 @@ task in the list below can be:
 All tasks are saved to the browser's `localStorage` after every change, so
 they persist across page reloads (but are specific to that browser/device).
 
-Use the backup controls above the form to move data between browsers/devices:
+Use the backup controls in the **Settings** panel (click the "Settings"
+button near the top of the page) to move data between browsers/devices:
 
 - **Export** — click "Export" to immediately download a
   `TaskManager-<YYYY-MM-DD>.json` file containing all current tasks.
@@ -110,6 +117,23 @@ You don't need to remember to export before leaving: as long as you have at
 least one task, closing the tab, refreshing, or navigating away
 automatically downloads a fresh `TaskManager-<YYYY-MM-DD>.json` backup in
 the background — no confirmation dialog to dismiss.
+
+### Resetting your environment
+
+The Settings panel also has a **"Reset environment"** action that
+permanently deletes every task stored on this device — it is the
+equivalent of wiping the entire local "database". Because this is
+irreversible, it requires two deliberate steps before anything is deleted:
+
+1. Click "Reset environment…" to reveal the confirmation step and a clear
+   warning that the action cannot be undone.
+2. Type `DELETE` into the confirmation field to enable the "Permanently
+   delete all tasks" button, then click it.
+
+Only after typing the exact confirmation phrase and clicking the button are
+all tasks removed from both the in-memory task list and `localStorage`; the
+task list immediately reflects the now-empty state and the Settings panel
+closes. Export a backup first if you might want this data again later.
 
 ### PWA & update notifications
 

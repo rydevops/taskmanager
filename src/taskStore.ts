@@ -10,7 +10,7 @@ import {
   type Task,
   type TaskUpdateInput,
 } from './task';
-import { loadTasks, saveTasks } from './storage';
+import { clearTasks, loadTasks, saveTasks } from './storage';
 
 export class TaskStore {
   private tasks: Task[];
@@ -137,6 +137,18 @@ export class TaskStore {
       this.persist();
     }
     return removed;
+  }
+
+  /**
+   * Completely wipes the "database": clears the in-memory task list and
+   * removes all persisted data from `localStorage` (via `clearTasks`,
+   * rather than `saveTasks([])`, so no empty-array entry is left behind
+   * under the storage key either). Used by the settings page's destructive
+   * "Reset environment" action; irreversible.
+   */
+  resetAll(): void {
+    this.tasks = [];
+    clearTasks();
   }
 
   private persist(): void {
