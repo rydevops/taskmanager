@@ -215,6 +215,152 @@ Implemented in [issue #10](https://github.com/rydevops/taskmanager/issues/10)
   registered, that a backup is exported when tasks exist, and that no
   export happens when the task list is empty.
 
+## Styling & Due-Date Emphasis
+
+Implemented as part of [issue #23](https://github.com/rydevops/taskmanager/issues/23)
+(the "modern styling + due-date emphasis" slice):
+
+- **Stylesheet:** `src/style.css` is a single global stylesheet imported
+  once from `src/main.ts` (`import './style.css'`) — the standard Vite way
+  to pull in global CSS, so it is automatically bundled/hashed by
+  `vite build` with no changes needed to `index.html`. It defines a modern
+  light theme (CSS custom properties on `:root`) with a `prefers-color-
+  scheme: dark` override, styles every existing DOM class used by
+  `src/ui/*.ts` (forms, buttons, the task list/items, backup controls,
+  nested sub-tasks), gives the priority `<select>` color coding via
+  `:has(option[value=...]:checked)` (with per-`<option>` color as a
+  graceful fallback in browsers without `:has()` support), and includes a
+  mobile-friendly responsive breakpoint.
+- **`src/vite-env.d.ts`** gained a
+  `/// <reference types="vite/client" />` directive (it previously only
+  referenced `vite-plugin-pwa/client`) so `tsc --noEmit` recognizes the
+  side-effect `import './style.css'` in strict mode.
+- **Due-date visual emphasis:** `src/dueStatus.ts` (pre-existing pure logic)
+  classifies a task as `'none' | 'upcoming' | 'due-soon' | 'overdue'` via
+  `getDueStatus(task, now)`. `src/ui/taskItem.ts`'s `buildTaskItem` now adds
+  a matching `task-item--due-soon` / `task-item--overdue` (or `--upcoming`)
+  class to the task's `<li class="task-item">` right next to the existing
+  `task-item--completed` class. `.task-item--due-soon` gets a warm
+  accent/warning treatment; `.task-item--overdue` is styled noticeably more
+  strongly (a red/danger accent) so overdue, incomplete tasks stand out
+  clearly from merely due-soon ones. Completed tasks never get either class
+  (per `getDueStatus`'s existing behavior, since a completed task is no
+  longer actionable).
+- **Testing:** `test/ui.test.ts` gained a `renderApp due-date emphasis`
+  suite covering an overdue task, a due-soon task (due today and due in 2
+  days), a task due further out (no emphasis class), and a completed task
+  that would otherwise be overdue (no emphasis class) — all computed via
+  relative day offsets from `new Date()` rather than hardcoded dates, so the
+  tests remain stable over time.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
+
+## Search and Filter
+
+Implemented as part of [issue #23](https://github.com/rydevops/taskmanager/issues/23)
+(modernization work on the `issue-23-modernize-task-manager` tracking
+branch):
+
+- **New module `src/ui/searchFilter.ts`:** keeps the filter-matching logic
+  pure/DOM-free so it is directly unit-testable, per the pattern already
+  used by `src/dueStatus.ts` and `src/backup.ts`:
+  - `FilterCriteria` is `{ text, priority, status, dueDate }`: `text` is a
+    free-text search string; `priority` is a `TaskPriority | 'any'`;
+    `status` is `'any' | 'active' | 'completed'`; `dueDate` is a
+    `DueStatus | 'any'` (reusing `DueStatus` from `src/dueStatus.ts` rather
+    than reimplementing due-date bucket classification).
+  - `taskMatchesFilter(task, criteria, now?)` is the pure predicate: a task
+    must satisfy **every** active (non-`'any'`/non-empty) criterion
+    simultaneously. Text matching is a case-insensitive substring match
+    against `${title} ${description}`.
+  - `getVisibleTaskIds(store, criteria, now?)` computes tree-aware
+    visibility across the whole (flat, parent-linked) task list: a task id
+    is included if the task itself matches `taskMatchesFilter`, **or** if
+    any of its (possibly nested) sub-tasks is visible. This is computed
+    with a memoized recursive walk (post-order over the parent/child
+    relationships derived from `Task.parentId`), so a sub-task match keeps
+    every ancestor up to the root visible, while a non-matching sibling
+    with no matching descendants of its own is still excluded — even when
+    its own parent happens to match.
+  - `buildSearchFilterBar(onChange)` builds the DOM search/filter bar: a
+    `<input type="search">` (fires `onChange` on every `input` event, i.e.
+    live as the user types, not just on blur/`change`), three `<select>`s
+    (priority/status/due-date, each firing `onChange` on `change`), and a
+    "Clear filters" button that resets every control back to
+    `EMPTY_FILTER_CRITERIA` and fires `onChange` once.
+- **Wiring:** `src/ui.ts`'s `renderApp` holds the current `FilterCriteria`
+  in a closure variable (starting at `EMPTY_FILTER_CRITERIA`), renders
+  `buildSearchFilterBar` once (between the add-task form and the task
+  list), and re-renders the list (not the whole app, so the search/filter
+  controls themselves are never recreated/reset) whenever its `onChange`
+  callback fires.
+- **`src/ui/taskList.ts`:** `buildTaskList` now takes an optional `criteria`
+  parameter (defaulting to `EMPTY_FILTER_CRITERIA`, so existing callers /
+  tests that don't filter see unchanged behavior). It distinguishes three
+  states: (1) no tasks at all → the original `.task-list__empty` "No tasks
+  yet..." message; (2) tasks exist but none are visible under the current
+  filter → a new `.task-list__no-results` "No tasks match your
+  search/filters." message; (3) otherwise, it computes
+  `getVisibleTaskIds` once and renders only root tasks present in that set,
+  passing the same `visibleIds` set down to `buildTaskItem`.
+- **`src/ui/taskItem.ts`:** `buildTaskItem` takes an optional
+  `visibleIds: ReadonlySet<string>` parameter (defaulting to `undefined`,
+  meaning "render every sub-task unfiltered") and filters
+  `store.getChildren(task.id)` down to only ids present in `visibleIds`
+  before recursing, so the same visibility decision applies consistently at
+  every nesting depth without recomputing it per node.
+- **Testing:** `test/searchFilter.test.ts` covers `taskMatchesFilter` for
+  each criterion individually and in combination (all-must-match), and
+  `getVisibleTaskIds` for the tree-aware cases (parent kept visible via a
+  nested match, non-matching sibling hidden even under a matching parent).
+  `test/ui.test.ts` gained a `renderApp search/filter bar` suite covering
+  live text search, the parent-stays-visible-for-a-matching-sub-task case,
+  the completed-status filter, "Clear filters" restoring the full list, and
+  the distinct no-results message.
+
+## Settings Page
+
+Implemented as part of [issue #23](https://github.com/rydevops/taskmanager/issues/23)
+(modernization work on the `issue-23-modernize-task-manager` tracking
+branch):
+
+- **New module `src/ui/settings.ts` (`buildSettingsControl`):** a
+  "Settings" toggle button plus an initially-`hidden` settings panel
+  (a plain toggled `<div>`, not a native `<dialog>`, consistent with the
+  in-page banner style `updatePrompt.ts` uses instead of native browser
+  dialogs). The panel has its own "Close" button in addition to the
+  toggle.
+- **Backup controls relocated:** the import/export controls previously
+  rendered inline above the add-task form now live inside the Settings
+  panel. `settings.ts` imports and calls the existing
+  `buildBackupControls` from `backupControls.ts` unchanged (same
+  `.backup-controls__*` class names/structure), so no backup logic was
+  duplicated; `src/ui.ts` no longer renders `buildBackupControls` directly.
+- **Destructive "Reset environment" action:** wipes the entire local
+  "database" — `TaskStore.resetAll()` clears the in-memory task list and
+  calls `storage.ts`'s existing `clearTasks()`, removing everything under
+  the `taskmanager.tasks` `localStorage` key. Because this is irreversible
+  and never relies on a blocking native `window.confirm()`, it requires
+  two deliberate steps:
+  1. A warning message states the action permanently deletes all tasks and
+     cannot be undone; a "Reset environment…" button reveals the
+     confirmation step without deleting anything itself.
+  2. A text input requires typing the exact phrase `DELETE`
+     (`RESET_CONFIRMATION_PHRASE` in `settings.ts`) before the final
+     "Permanently delete all tasks" button becomes enabled; only clicking
+     that enabled button calls `resetAll()`.
+  After a successful reset, the panel closes and `renderApp` re-renders so
+  the task list immediately reflects the now-empty state.
+- **Testing:** `test/ui.test.ts`'s backup-controls tests were updated to
+  open the Settings panel (click `.settings-control__toggle`) before
+  querying `.backup-controls__*` elements, since those controls are no
+  longer visible by default. A `renderApp settings panel` suite covers the
+  panel being hidden by default and toggling open/closed via both the
+  toggle and "Close" buttons, that clicking "Reset environment…" without
+  completing the confirmation phrase does **not** delete any data, and
+  that typing `DELETE` and clicking the confirm button clears tasks from
+  both the `TaskStore` and `localStorage`, leaving the task list empty.
+
 ## Deployment
 
 The app is deployed to **GitHub Pages** via the `deploy.yml` GitHub Actions
@@ -475,6 +621,105 @@ As a CI fix on [PR #21](https://github.com/rydevops/taskmanager/pull/21):
   `undefined` and `.bind` threw. Fixed by bumping `.nvmrc` and the
   `engines.node` field in `package.json` to `>=26` (see **Tooling** above),
   matching a Node version `jsdom`/`undici` actually support.
+
+As part of [issue #23](https://github.com/rydevops/taskmanager/issues/23),
+split across several parallel workstreams branched off the
+`issue-23-modernize-task-manager` tracking branch (see **House Rules** above
+re: no auto-merge to `main`):
+
+**Styling/theme + due-date emphasis slice:**
+
+- A modern global stylesheet (`src/style.css`) was added and wired up via
+  `import './style.css'` in `src/main.ts`; see the new **Styling &
+  Due-Date Emphasis** section above for full details.
+- `src/ui/taskItem.ts` now adds a `task-item--due-soon`/`task-item--overdue`
+  class to each task's `<li>` based on `getDueStatus` from the pre-existing
+  `src/dueStatus.ts`, and those classes are styled to visually stand out
+  (overdue more strongly than due-soon).
+
+**Markdown rendering for title/description slice:**
+
+- Added `src/markdown.ts`: a small, deliberately-limited, dependency-free
+  Markdown-to-HTML converter (`renderMarkdown`). **Design decision:** rather
+  than adding `marked`/`dompurify` (or similar) as dependencies, a
+  purpose-built renderer was implemented because the supported syntax
+  surface needed for short task titles/descriptions is small (headings,
+  bold/italic, inline code, fenced code blocks, links, lists), and escaping
+  all text up front (before substituting in any markdown-derived HTML)
+  makes the output provably safe to assign via `innerHTML` without a
+  separate sanitization pass — no raw HTML, `<script>` tags, or `on*`
+  attributes can ever appear in the output, and link URLs are restricted to
+  `http(s)`/`mailto` schemes. This keeps the dependency list unchanged.
+- `src/ui/taskItem.ts` now renders each task's title and description as
+  Markdown by default (`buildMarkdownField`, a reusable view/edit toggle):
+  a rendered `<div>` (with `role="button"`, `tabindex="0"`, and an
+  `aria-label` describing the field and how to edit it) is shown in place
+  of a raw input/textarea. Clicking it, or activating it with Enter/Space
+  while focused, swaps in a plain `<input>` (title) or `<textarea>`
+  (description, preserving the existing multi-line editing support) showing
+  the raw Markdown source; committing the edit (blur for both, or Enter for
+  the single-line title field) calls `TaskStore.updateTask` and switches
+  back to the rendered view. `src/ui/taskForm.ts` (the brand-new-task
+  creation form) is unchanged — it still uses plain inputs while composing
+  a new task.
+- Unit tests were added: `test/markdown.test.ts` (renderer output for each
+  supported construct, plus XSS-safety checks for raw `<img onerror>` and
+  `<script>` input) and `test/taskItem.test.ts` (default view mode, click/
+  keyboard activation switching to the editor with the raw source value,
+  and committing an edit persisting via `TaskStore.updateTask` and
+  re-rendering the view with the new content).
+
+**Search and filter slice:**
+
+- Search and filter has been implemented via a new `src/ui/searchFilter.ts`
+  module and wiring into `src/ui.ts`/`src/ui/taskList.ts`/
+  `src/ui/taskItem.ts`. See the new **Search and Filter** section above for
+  full details, including how tree-aware visibility (parents of a matching
+  sub-task stay visible) is computed.
+
+**Settings page slice:**
+
+- A dedicated **Settings page** has been added (`src/ui/settings.ts`,
+  `buildSettingsControl`): a "Settings" button in `renderApp`'s header
+  toggles a panel (a simple toggled `hidden` `<div>`, not a native
+  `<dialog>`, for consistency with the in-page banner style used by
+  `updatePrompt.ts` rather than native browser dialogs). The panel has its
+  own "Close" button in addition to the toggle.
+- The backup export/import controls previously rendered inline above the
+  add-task form have been **moved into the Settings panel**. `src/ui.ts` no
+  longer renders `buildBackupControls` directly; `settings.ts` imports and
+  calls the existing `buildBackupControls` from `backupControls.ts`
+  unchanged (same `.backup-controls__*` class names/structure), so no
+  backup logic was duplicated.
+- The Settings panel also adds a destructive **"Reset environment"**
+  action that wipes the entire local "database" (everything under the
+  `taskmanager.tasks` `localStorage` key): `TaskStore.resetAll()` clears
+  the in-memory task list and calls `storage.ts`'s existing `clearTasks()`.
+  Because this is irreversible, the UI requires two deliberate steps before
+  anything is deleted, and never relies on a blocking native
+  `window.confirm()`:
+  1. A warning message states the action permanently deletes all tasks and
+     cannot be undone; a "Reset environment…" button reveals the
+     confirmation step (it does not delete anything by itself).
+  2. A text input requires typing the exact phrase `DELETE`
+     (`RESET_CONFIRMATION_PHRASE` in `settings.ts`) before the final
+     "Permanently delete all tasks" button becomes enabled; only clicking
+     that enabled button actually calls `resetAll()`.
+  After a successful reset, the Settings panel closes and the host
+  `renderApp` re-renders so the task list immediately reflects the
+  now-empty state.
+- `test/ui.test.ts`'s existing backup-controls tests were updated to open
+  the Settings panel (click `.settings-control__toggle`) before querying
+  `.backup-controls__*` elements, since those controls are no longer
+  visible by default. A new `describe('renderApp settings panel', ...)`
+  block covers: the panel being hidden by default and toggling open/closed
+  via both the toggle and "Close" buttons; that clicking "Reset
+  environment…" without completing the confirmation phrase does **not**
+  delete any data; and that typing `DELETE` and clicking the confirm button
+  clears tasks from both the `TaskStore` and `localStorage`, leaving the
+  task list empty.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
 
 ## Next Steps (for the next agent)
 

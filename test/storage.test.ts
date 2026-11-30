@@ -50,4 +50,28 @@ describe('storage', () => {
     expect(loadTasks()).toEqual([]);
     expect(window.localStorage.getItem('taskmanager.tasks')).toBeNull();
   });
+
+  it('fills in defaults for tasks persisted before priority/dates/references/parentId existed', () => {
+    window.localStorage.setItem(
+      'taskmanager.tasks',
+      JSON.stringify([
+        {
+          id: 'legacy-1',
+          title: 'Legacy task',
+          description: 'desc',
+          completed: false,
+          createdAt: '2020-01-01T00:00:00.000Z',
+          updatedAt: '2020-01-01T00:00:00.000Z',
+        },
+      ]),
+    );
+
+    const [task] = loadTasks();
+
+    expect(task?.priority).toBe('none');
+    expect(task?.dueDate).toBeNull();
+    expect(task?.reminderDate).toBeNull();
+    expect(task?.parentId).toBeNull();
+    expect(task?.references).toEqual([]);
+  });
 });

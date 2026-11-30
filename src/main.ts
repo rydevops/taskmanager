@@ -6,6 +6,7 @@
  * prompt (see `updatePrompt.ts`) and the exit-prompt auto-backup (see
  * `exitPrompt.ts`).
  */
+import './style.css';
 import { TaskStore } from './taskStore';
 import { renderApp } from './ui';
 import { initUpdatePrompt } from './updatePrompt';

@@ -1,0 +1,466 @@
+/*
+ * Global stylesheet for the Task Manager app (see
+ * https://github.com/rydevops/taskmanager/issues/23). A clean, modern light
+ * theme with a dark-mode variant via `prefers-color-scheme`. Imported once
+ * from `main.ts` (`import './style.css'`); not referenced from `index.html`
+ * so other parallel workstreams can keep editing that file freely.
+ *
+ * Targets the existing DOM structure/classNames built in `src/ui/*.ts`
+ * without renaming anything other workstreams depend on.
+ */
+
+:root {
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-border: #e1e4e8;
+  --color-text: #1f2328;
+  --color-text-muted: #59636e;
+  --color-accent: #2f6feb;
+  --color-accent-hover: #2458c2;
+  --color-danger: #d1242f;
+  --color-danger-bg: #fff0ef;
+  --color-warning: #9a6700;
+  --color-warning-bg: #fff8e5;
+  --color-warning-border: #e6b800;
+  --color-overdue: #a40e26;
+  --color-overdue-bg: #ffecec;
+  --color-overdue-border: #d1242f;
+  --color-success-bg: #eef9f0;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0d1117;
+    --color-surface: #161b22;
+    --color-border: #30363d;
+    --color-text: #e6edf3;
+    --color-text-muted: #9ba7b4;
+    --color-accent: #4f8cff;
+    --color-accent-hover: #6ba1ff;
+    --color-danger: #ff7b72;
+    --color-danger-bg: #3d1414;
+    --color-warning: #e3b341;
+    --color-warning-bg: #3a2e0a;
+    --color-warning-border: #9e7b14;
+    --color-overdue: #ff8c84;
+    --color-overdue-bg: #3d1414;
+    --color-overdue-border: #ff7b72;
+    --color-success-bg: #112a18;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family:
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin: 0 0 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.9rem;
+  background: var(--color-accent);
+  color: #fff;
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.05s ease;
+}
+
+button:hover {
+  background: var(--color-accent-hover);
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+input[type='text'],
+input[type='date'],
+input[type='file'],
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.6rem;
+}
+
+textarea {
+  resize: vertical;
+  width: 100%;
+}
+
+/* ---------- Backup controls ---------- */
+
+.backup-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.backup-controls__import-label {
+  display: inline-flex;
+  align-items: center;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+}
+
+.backup-controls__import-label:hover {
+  border-color: var(--color-accent);
+}
+
+.backup-controls__import {
+  /* The native file input is visually replaced by its enclosing label. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.backup-controls__error {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.6rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* ---------- Task form (used for both top-level tasks and sub-tasks) ---------- */
+
+.task-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.task-form__title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.task-form__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.task-form__field-label {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.task-form button[type='submit'] {
+  align-self: flex-start;
+}
+
+/* ---------- Priority select ---------- */
+
+.task-priority-select {
+  font-weight: 600;
+}
+
+.task-priority-select:has(option[value='high']:checked) {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.task-priority-select:has(option[value='medium']:checked) {
+  color: var(--color-warning);
+  border-color: var(--color-warning-border);
+}
+
+.task-priority-select:has(option[value='low']:checked) {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.task-priority-select option[value='high'] {
+  color: var(--color-danger);
+}
+
+.task-priority-select option[value='medium'] {
+  color: var(--color-warning);
+}
+
+.task-priority-select option[value='low'] {
+  color: var(--color-accent);
+}
+
+/* ---------- Task list ---------- */
+
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.task-list--nested {
+  margin-top: 0.75rem;
+  padding-left: 1.25rem;
+  border-left: 2px solid var(--color-border);
+}
+
+.task-list__empty {
+  color: var(--color-text-muted);
+  font-style: italic;
+  padding: 1rem;
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* ---------- Task item ---------- */
+
+.task-item {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 0.85rem 1rem;
+  transition:
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.task-item:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.task-item--completed {
+  background: var(--color-success-bg);
+  opacity: 0.75;
+}
+
+.task-item--completed .task-item__title {
+  text-decoration: line-through;
+  color: var(--color-text-muted);
+}
+
+/* Due-date visual emphasis (see `src/dueStatus.ts`, issue #23): due-soon
+   tasks get a warm accent, overdue tasks get a stronger warning treatment. */
+.task-item--due-soon {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+  box-shadow: inset 3px 0 0 var(--color-warning-border);
+}
+
+.task-item--overdue {
+  border-color: var(--color-overdue-border);
+  background: var(--color-overdue-bg);
+  box-shadow: inset 4px 0 0 var(--color-overdue-border);
+}
+
+.task-item--overdue:hover,
+.task-item--due-soon:hover {
+  box-shadow:
+    var(--shadow-md),
+    inset 4px 0 0 var(--color-overdue-border);
+}
+
+.task-item--due-soon:hover {
+  box-shadow:
+    var(--shadow-md),
+    inset 3px 0 0 var(--color-warning-border);
+}
+
+.task-item__main {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.task-item__title {
+  flex: 1 1 10rem;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0.25rem 0.4rem;
+}
+
+.task-item__title:hover,
+.task-item__title:focus-visible {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.task-item__delete {
+  background: transparent;
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+}
+
+.task-item__delete:hover {
+  background: var(--color-danger-bg);
+}
+
+.task-item__description {
+  display: block;
+  margin-top: 0.5rem;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 0.25rem 0.4rem;
+}
+
+.task-item__description:hover,
+.task-item__description:focus-visible {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.task-item__dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.task-item__field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.task-item__references {
+  margin-top: 0.6rem;
+}
+
+.task-item__reference-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.task-item__reference {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.task-item__reference a {
+  color: var(--color-accent);
+}
+
+.task-item__reference-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.task-item__reference-form input {
+  flex: 1 1 10rem;
+}
+
+.task-item__subtasks {
+  margin-top: 0.75rem;
+}
+
+.task-item__add-subtask-toggle {
+  background: transparent;
+  color: var(--color-accent);
+  border: 1px dashed var(--color-accent);
+}
+
+.task-item__add-subtask-toggle:hover {
+  background: var(--color-bg);
+}
+
+/* ---------- Responsive adjustments ---------- */
+
+@media (max-width: 600px) {
+  #app {
+    padding: 1rem 0.75rem 3rem;
+  }
+
+  .task-item__main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .task-form__fields {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
