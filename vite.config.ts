@@ -54,14 +54,6 @@ export default defineConfig({
   ],
   test: {
     environment: 'jsdom',
-    // 'threads' (worker_threads) rather than the default 'forks'
-    // (child_process.fork()): CI runners (e.g. GitHub Actions) can leave an
-    // empty NODE_CHANNEL_FD env var set, which breaks the IPC channel that
-    // 'forks' depends on (TypeError: Cannot read properties of undefined
-    // (reading 'bind') in tinypool's forked worker entry), causing every
-    // test file to fail to even start. worker_threads doesn't use that IPC
-    // mechanism, so it isn't affected.
-    pool: 'threads',
     include: ['test/**/*.test.ts'],
     coverage: {
       provider: 'v8',

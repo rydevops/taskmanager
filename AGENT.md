@@ -80,8 +80,15 @@ The project is scaffolded as a [Vite](https://vite.dev/) + TypeScript
 project (no UI framework yet). Build/tooling choices, as required by
 [issue #4](https://github.com/rydevops/taskmanager/issues/4):
 
-- **Runtime requirement:** Node.js `>=20` (see `.nvmrc` and the `engines`
-  field in `package.json`).
+- **Runtime requirement:** Node.js `>=26` (see `.nvmrc` and the `engines`
+  field in `package.json`). This was bumped from `>=20` because `jsdom`
+  (used for the Vitest `jsdom` test environment, see **Unit tests** below)
+  pulls in `undici`, whose `node:zlib` Zstandard decompression support
+  requires a Node version jsdom's own `engines` field restricts to
+  `^22.22.2 || ^24.15.0 || >=26.0.0` — Node 20 is not in that range at all,
+  so `npm test` crashed immediately on CI (which pinned Node via `.nvmrc`)
+  with `TypeError: Cannot read properties of undefined (reading 'bind')`
+  while loading `undici`'s decompress interceptor.
 - **Build tool:** [Vite](https://vite.dev/). `index.html` is the entry point
   and loads `src/main.ts`.
 - **PWA/service worker:** [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/),
@@ -109,14 +116,7 @@ project (no UI framework yet). Build/tooling choices, as required by
 - **Unit tests:** [Vitest](https://vitest.dev/) with a `jsdom` environment,
   configured in `vite.config.ts`. Tests live in `test/**/*.test.ts`. Run
   `npm test` (single run) or `npm run test:watch` (watch mode); `npm run
-  coverage` produces a coverage report via `@vitest/coverage-v8`. The test
-  `pool` is set to `'threads'` (worker_threads) instead of Vitest's default
-  `'forks'` (`child_process.fork()`): the CI runner (`ubuntu-latest`) can
-  leave an empty `NODE_CHANNEL_FD` env var set, which breaks the IPC
-  channel `'forks'` relies on and makes every test file fail to even start
-  with `TypeError: Cannot read properties of undefined (reading 'bind')`
-  inside tinypool's forked worker entry point — `'threads'` doesn't use
-  that IPC mechanism, so it isn't affected.
+  coverage` produces a coverage report via `@vitest/coverage-v8`.
 - **Build output:** `npm run build` runs `vite build` (producing `dist/`)
   and then `scripts/copy-build.js`, which copies `dist/` into `build/` per
   the folder-structure rules above. Neither `dist/` nor `build/` output is
@@ -466,12 +466,15 @@ As a CI fix on [PR #21](https://github.com/rydevops/taskmanager/pull/21):
 
 - The CI workflow's `Test` step (`npm test`) started failing on every test
   file with `TypeError: Cannot read properties of undefined (reading
-  'bind')` in tinypool's forked worker entry point, because the
-  `ubuntu-latest` runner leaves an empty `NODE_CHANNEL_FD` env var set,
-  which breaks the IPC channel Vitest's default `'forks'` pool
-  (`child_process.fork()`) relies on. Fixed by setting `test.pool:
-  'threads'` in `vite.config.ts` (see **Tooling** above), which uses
-  `worker_threads` instead and isn't affected by that env var.
+  'bind')` while loading `undici`'s decompress interceptor. Root cause:
+  `jsdom` (the Vitest test environment) now depends on `undici@^8.12.3`,
+  which calls `createZstdDecompress.bind(...)` from `node:zlib` — an API
+  only available on the Node versions `jsdom`'s own `engines` field
+  requires (`^22.22.2 || ^24.15.0 || >=26.0.0`). CI pinned Node to the
+  version in `.nvmrc`, which was `20`, so `createZstdDecompress` was
+  `undefined` and `.bind` threw. Fixed by bumping `.nvmrc` and the
+  `engines.node` field in `package.json` to `>=26` (see **Tooling** above),
+  matching a Node version `jsdom`/`undici` actually support.
 
 ## Next Steps (for the next agent)
 
