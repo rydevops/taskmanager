@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // See AGENT.md for the project's folder-structure conventions: application
 // source lives in `src/`, tests live in `test/`, and the deployable output
@@ -15,6 +16,42 @@ export default defineConfig({
   build: {
     outDir: 'dist',
   },
+  plugins: [
+    VitePWA({
+      // 'prompt' (not 'autoUpdate') so a new service worker never takes
+      // over silently - see src/updatePrompt.ts, which drives the
+      // reload-confirmation banner via `onNeedRefresh` + `updateSW(true)`.
+      registerType: 'prompt',
+      manifest: {
+        name: 'Task Manager',
+        short_name: 'TaskManager',
+        description:
+          'A local-first Progressive Web App for keeping track of things you are working on or need to do.',
+        start_url: '/taskmanager/',
+        scope: '/taskmanager/',
+        display: 'standalone',
+        theme_color: '#2563eb',
+        background_color: '#ffffff',
+        icons: [
+          {
+            src: 'icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+          },
+          {
+            src: 'icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+          },
+        ],
+      },
+      workbox: {
+        // Only fall back to the app shell for navigation requests under
+        // the project's own scope.
+        navigateFallback: '/taskmanager/index.html',
+      },
+    }),
+  ],
   test: {
     environment: 'jsdom',
     include: ['test/**/*.test.ts'],

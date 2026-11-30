@@ -20,27 +20,33 @@ locally in your browser — no server or account required.
   current data and replaces it with the contents of the backup. Invalid or
   corrupt files are rejected (with an on-screen error) and existing data is
   left untouched.
+- **Installable PWA with update notifications** — the app registers a
+  service worker (via `vite-plugin-pwa`) and can be installed to your
+  device/desktop. Whenever a new version is deployed, the next time you
+  load or refresh the app a small banner asks whether you'd like to reload
+  to get the update — nothing is ever applied silently.
 
 ## Planned Features
 
 - You'll also be prompted to export a backup when you exit the application.
-- **Update notifications** — whenever the app is opened or refreshed, it
-  checks for a new version and asks if you'd like to reload to get it.
 
 > **Status:** Local task storage, a basic task list UI
 > (add/edit/delete/complete, per
-> [issue #8](https://github.com/rydevops/taskmanager/issues/8)), and backup
+> [issue #8](https://github.com/rydevops/taskmanager/issues/8)), backup
 > export/import (per
-> [issue #9](https://github.com/rydevops/taskmanager/issues/9)) are
-> implemented. The exit prompt and update notifications are not yet
-> implemented. See [AGENT.md](./AGENT.md) for the current status and
-> planned next steps.
+> [issue #9](https://github.com/rydevops/taskmanager/issues/9)), and
+> PWA/service worker support with an update-notification prompt (per
+> [issue #11](https://github.com/rydevops/taskmanager/issues/11)) are all
+> implemented. The exit prompt is not yet implemented. See
+> [AGENT.md](./AGENT.md) for the current status and planned next steps.
 
 ## Project Structure
 
 - `src/` — Node.js application source code used to build the PWA.
 - `test/` — unit tests and browser-based tests.
 - `scripts/` — small Node.js helper scripts used by `package.json` scripts.
+- `public/` — static assets copied as-is into the build (currently the PWA
+  manifest icons).
 - `build/` — the deployable application, served via GitHub Pages.
 
 See [AGENT.md](./AGENT.md) for full details on the folder structure and
@@ -95,6 +101,22 @@ Use the backup controls above the form to move data between browsers/devices:
   is valid, your current tasks are replaced with its contents and the list
   re-renders. If the file is missing, corrupt, or not a valid backup, an
   error message is shown and your existing data is left untouched.
+
+### PWA & update notifications
+
+The app is built as an installable Progressive Web App using
+[`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/): a service worker is
+registered on load, and the web app manifest (name, icons, theme color)
+lets browsers offer an "Install" option. The placeholder icons shipped in
+`public/icons/` are simple solid-color squares — swap them for real branded
+artwork whenever design assets are available.
+
+Updates are never applied silently: the service worker is registered with
+`registerType: 'prompt'`, so when a newly-deployed version is detected (on
+load or refresh), a small banner appears asking whether you'd like to
+reload to get it. Choosing "Reload" activates the new version and reloads
+the page; choosing "Dismiss" keeps you on the current version until your
+next full reload.
 
 ## Contributing
 
