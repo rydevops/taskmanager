@@ -491,6 +491,23 @@ describe('renderApp settings panel', () => {
     expect(getSettingsPanel().hidden).toBe(true);
   });
 
+  it('defaults the theme select to "system" and switching it persists and applies the theme', () => {
+    renderApp(container, store);
+    getSettingsToggle().click();
+
+    const themeSelect = container.querySelector<HTMLSelectElement>(
+      '.settings-panel__theme-select',
+    );
+    expect(themeSelect).not.toBeNull();
+    expect(themeSelect!.value).toBe('system');
+
+    themeSelect!.value = 'dark';
+    themeSelect!.dispatchEvent(new Event('change'));
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(window.localStorage.getItem('taskmanager.theme')).toBe('dark');
+  });
+
   it('does not delete data when Reset environment is clicked but not confirmed', () => {
     store.addTask({ title: 'Keep me' });
     renderApp(container, store);
