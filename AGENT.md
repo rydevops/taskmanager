@@ -30,7 +30,14 @@ repository:
 /
 ├── src/            # Node.js application source code used to build the PWA
 ├── test/            # All unit tests and browser-based tests
+├── scripts/         # Node.js helper scripts used by npm scripts (e.g. build)
 ├── build/           # The actual, deployable application (served via GitHub Pages)
+├── index.html       # Vite entry HTML page, references src/main.ts
+├── vite.config.ts   # Vite build config + Vitest unit-test config
+├── tsconfig.json    # TypeScript compiler options (strict, no `any`)
+├── eslint.config.js # ESLint flat config (typescript-eslint + Prettier)
+├── .prettierrc.json # Prettier formatting rules
+├── package.json     # npm scripts, dependencies, Node engine requirement
 ├── AGENT.md         # This file - source of truth for AI agents
 ├── CLAUDE.md        # Entry point for Claude models, references AGENT.md
 └── README.md        # Project description, features, and usage instructions
@@ -42,13 +49,49 @@ Rules for this structure:
   build the PWA).
 - `test/` contains all unit tests and browser-based tests for the
   application.
+- `scripts/` contains small Node.js helper scripts invoked from `package.json`
+  (currently just `copy-build.js`, used by `npm run build`).
 - `build/` contains the actual application that gets deployed/served. If the
   build tooling produces a `dist/` folder, the required output files must be
   copied from `dist/` into `build/` as part of the build process — `dist/`
-  itself is a build artifact, not the deployable folder.
+  itself is a build artifact, not the deployable folder. `npm run build` does
+  this automatically via `scripts/copy-build.js`.
 - Do not scatter application code, tests, or build output outside of these
   folders. If a new top-level area of functionality is introduced, this
   section of AGENT.md must be updated to describe where it lives.
+
+## Tooling
+
+The project is scaffolded as a [Vite](https://vite.dev/) + TypeScript
+project (no UI framework yet). Build/tooling choices, as required by
+[issue #4](https://github.com/rydevops/taskmanager/issues/4):
+
+- **Runtime requirement:** Node.js `>=20` (see `.nvmrc` and the `engines`
+  field in `package.json`).
+- **Build tool:** [Vite](https://vite.dev/). `index.html` is the entry point
+  and loads `src/main.ts`. A PWA plugin/service-worker strategy has not been
+  chosen yet — see Next Steps.
+- **Language:** TypeScript in `strict` mode, with additional compiler
+  options (`noImplicitAny`, `noUncheckedIndexedAccess`, `noUnusedLocals`,
+  etc.) configured in `tsconfig.json`. Run `npm run typecheck` to type-check
+  without emitting output.
+- **Linting:** [ESLint](https://eslint.org/) (flat config in
+  `eslint.config.js`) using `typescript-eslint`'s type-checked rules, with
+  `@typescript-eslint/no-explicit-any` set to `error` to enforce the "no
+  `any`" house rule. Run `npm run lint`.
+- **Formatting:** [Prettier](https://prettier.io/) (`.prettierrc.json`). Run
+  `npm run format` to write changes or `npm run format:check` to verify. The
+  pre-existing root `AGENT.md`, `CLAUDE.md`, and `README.md` files are
+  excluded in `.prettierignore` because they use CRLF line endings; new
+  Markdown files are not excluded.
+- **Unit tests:** [Vitest](https://vitest.dev/) with a `jsdom` environment,
+  configured in `vite.config.ts`. Tests live in `test/**/*.test.ts`. Run
+  `npm test` (single run) or `npm run test:watch` (watch mode); `npm run
+  coverage` produces a coverage report via `@vitest/coverage-v8`.
+- **Build output:** `npm run build` runs `vite build` (producing `dist/`)
+  and then `scripts/copy-build.js`, which copies `dist/` into `build/` per
+  the folder-structure rules above. Neither `dist/` nor `build/` output is
+  committed by this change — they are generated locally/by CI.
 
 ## House Rules
 
@@ -93,22 +136,39 @@ As of [issue #3](https://github.com/rydevops/taskmanager/issues/3):
   files, and OS files. The deployable `build/` folder is intentionally
   **not** ignored, since it is committed and served via GitHub Pages.
 
+As of [issue #4](https://github.com/rydevops/taskmanager/issues/4):
+
+- The Node.js project has been scaffolded: `package.json` (with an `engines`
+  requirement and `dev`/`build`/`test`/`lint`/`format` scripts),
+  `tsconfig.json`, `vite.config.ts`, `index.html`, `src/`, `test/`, and
+  `scripts/` have all been added. See the new **Tooling** section above for
+  details on the build tool, linter, formatter, and test runner choices.
+- A minimal placeholder module (`src/app.ts`/`src/main.ts`) and a matching
+  unit test (`test/app.test.ts`) were added purely to prove out the
+  toolchain end-to-end; they contain no real task-management logic yet.
+- `npm run build`, `npm run lint`, `npm run typecheck`, `npm run
+  format:check`, and `npm test` all pass. No PWA features (service worker,
+  storage, import/export) have been implemented yet.
+
 ## Next Steps (for the next agent)
 
 The following have **not** been implemented yet and are good candidates for
 follow-up issues/PRs:
 
-- Scaffold a Node.js project in `src/` to build the PWA (choose and document
-  a build tool, e.g. Vite/Webpack, and a PWA plugin/strategy).
+- Choose and wire up a PWA plugin/service-worker strategy (e.g.
+  `vite-plugin-pwa`).
 - Implement local browser storage for tasks (e.g. IndexedDB or
-  `localStorage`), with a typed data model (no `any` types).
+  `localStorage`), with a typed data model (no `any` types), replacing the
+  placeholder `src/app.ts` module.
 - Implement export-to-JSON (`TaskManager-<YYYY-MM-DD>.json`) and import
   (wipe-and-restore) functionality.
 - Implement a "beforeunload"/exit prompt offering to export a backup.
 - Implement a service-worker based version-check that prompts the user to
   reload when a new version is available.
-- Set up the `build/` output and, if a `dist/` folder is produced by the
-  build tool, copy the required files from `dist/` into `build/`.
-- Set up GitHub Pages deployment from the `build/` folder.
-- Add unit tests and browser-based tests under `test/`.
+- Set up CI to run `npm run lint`, `npm run typecheck`, `npm test`, and
+  `npm run build` on every change.
+- Set up GitHub Pages deployment from the `build/` folder (produced by
+  `npm run build`).
+- Add more unit tests and browser-based tests under `test/` as real
+  functionality is implemented.
 - Update this file and `README.md` as each of the above lands.

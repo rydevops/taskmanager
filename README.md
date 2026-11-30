@@ -26,10 +26,29 @@ locally in your browser — no server or account required.
 
 - `src/` — Node.js application source code used to build the PWA.
 - `test/` — unit tests and browser-based tests.
+- `scripts/` — small Node.js helper scripts used by `package.json` scripts.
 - `build/` — the deployable application, served via GitHub Pages.
 
 See [AGENT.md](./AGENT.md) for full details on the folder structure and
 project conventions.
+
+## Development
+
+This project is built with [Vite](https://vite.dev/) and TypeScript.
+Requires Node.js `>=20` (see `.nvmrc`).
+
+```sh
+npm install        # install dependencies
+npm run dev        # start the local dev server
+npm run build      # type-checked production build, output copied to build/
+npm test           # run unit tests once
+npm run test:watch # run unit tests in watch mode
+npm run lint       # lint with ESLint
+npm run format     # format with Prettier
+npm run typecheck  # type-check without emitting output
+```
+
+See [AGENT.md](./AGENT.md) for the full list of tooling choices.
 
 ## Usage
 
