@@ -215,6 +215,69 @@ Implemented in [issue #10](https://github.com/rydevops/taskmanager/issues/10)
   registered, that a backup is exported when tasks exist, and that no
   export happens when the task list is empty.
 
+## Search and Filter
+
+Implemented as part of [issue #23](https://github.com/rydevops/taskmanager/issues/23)
+(modernization work on the `issue-23-modernize-task-manager` tracking
+branch):
+
+- **New module `src/ui/searchFilter.ts`:** keeps the filter-matching logic
+  pure/DOM-free so it is directly unit-testable, per the pattern already
+  used by `src/dueStatus.ts` and `src/backup.ts`:
+  - `FilterCriteria` is `{ text, priority, status, dueDate }`: `text` is a
+    free-text search string; `priority` is a `TaskPriority | 'any'`;
+    `status` is `'any' | 'active' | 'completed'`; `dueDate` is a
+    `DueStatus | 'any'` (reusing `DueStatus` from `src/dueStatus.ts` rather
+    than reimplementing due-date bucket classification).
+  - `taskMatchesFilter(task, criteria, now?)` is the pure predicate: a task
+    must satisfy **every** active (non-`'any'`/non-empty) criterion
+    simultaneously. Text matching is a case-insensitive substring match
+    against `${title} ${description}`.
+  - `getVisibleTaskIds(store, criteria, now?)` computes tree-aware
+    visibility across the whole (flat, parent-linked) task list: a task id
+    is included if the task itself matches `taskMatchesFilter`, **or** if
+    any of its (possibly nested) sub-tasks is visible. This is computed
+    with a memoized recursive walk (post-order over the parent/child
+    relationships derived from `Task.parentId`), so a sub-task match keeps
+    every ancestor up to the root visible, while a non-matching sibling
+    with no matching descendants of its own is still excluded — even when
+    its own parent happens to match.
+  - `buildSearchFilterBar(onChange)` builds the DOM search/filter bar: a
+    `<input type="search">` (fires `onChange` on every `input` event, i.e.
+    live as the user types, not just on blur/`change`), three `<select>`s
+    (priority/status/due-date, each firing `onChange` on `change`), and a
+    "Clear filters" button that resets every control back to
+    `EMPTY_FILTER_CRITERIA` and fires `onChange` once.
+- **Wiring:** `src/ui.ts`'s `renderApp` holds the current `FilterCriteria`
+  in a closure variable (starting at `EMPTY_FILTER_CRITERIA`), renders
+  `buildSearchFilterBar` once (between the add-task form and the task
+  list), and re-renders the list (not the whole app, so the search/filter
+  controls themselves are never recreated/reset) whenever its `onChange`
+  callback fires.
+- **`src/ui/taskList.ts`:** `buildTaskList` now takes an optional `criteria`
+  parameter (defaulting to `EMPTY_FILTER_CRITERIA`, so existing callers /
+  tests that don't filter see unchanged behavior). It distinguishes three
+  states: (1) no tasks at all → the original `.task-list__empty` "No tasks
+  yet..." message; (2) tasks exist but none are visible under the current
+  filter → a new `.task-list__no-results` "No tasks match your
+  search/filters." message; (3) otherwise, it computes
+  `getVisibleTaskIds` once and renders only root tasks present in that set,
+  passing the same `visibleIds` set down to `buildTaskItem`.
+- **`src/ui/taskItem.ts`:** `buildTaskItem` takes an optional
+  `visibleIds: ReadonlySet<string>` parameter (defaulting to `undefined`,
+  meaning "render every sub-task unfiltered") and filters
+  `store.getChildren(task.id)` down to only ids present in `visibleIds`
+  before recursing, so the same visibility decision applies consistently at
+  every nesting depth without recomputing it per node.
+- **Testing:** `test/searchFilter.test.ts` covers `taskMatchesFilter` for
+  each criterion individually and in combination (all-must-match), and
+  `getVisibleTaskIds` for the tree-aware cases (parent kept visible via a
+  nested match, non-matching sibling hidden even under a matching parent).
+  `test/ui.test.ts` gained a `renderApp search/filter bar` suite covering
+  live text search, the parent-stays-visible-for-a-matching-sub-task case,
+  the completed-status filter, "Clear filters" restoring the full list, and
+  the distinct no-results message.
+
 ## Deployment
 
 The app is deployed to **GitHub Pages** via the `deploy.yml` GitHub Actions
@@ -475,6 +538,17 @@ As a CI fix on [PR #21](https://github.com/rydevops/taskmanager/pull/21):
   `undefined` and `.bind` threw. Fixed by bumping `.nvmrc` and the
   `engines.node` field in `package.json` to `>=26` (see **Tooling** above),
   matching a Node version `jsdom`/`undici` actually support.
+
+As of [issue #23](https://github.com/rydevops/taskmanager/issues/23) (search
+and filter slice, on the `issue-23-search-filter` branch):
+
+- Search and filter has been implemented via a new `src/ui/searchFilter.ts`
+  module and wiring into `src/ui.ts`/`src/ui/taskList.ts`/
+  `src/ui/taskItem.ts`. See the new **Search and Filter** section above for
+  full details, including how tree-aware visibility (parents of a matching
+  sub-task stay visible) is computed.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
 
 ## Next Steps (for the next agent)
 

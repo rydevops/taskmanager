@@ -76,9 +76,7 @@ describe('renderApp', () => {
     store.addTask({ title: 'Prioritize me' });
     renderApp(container, store);
 
-    const select = container.querySelector<HTMLSelectElement>(
-      '.task-item .task-priority-select',
-    );
+    const select = container.querySelector<HTMLSelectElement>('.task-item .task-priority-select');
     expect(select).not.toBeNull();
     select!.value = 'high';
     select!.dispatchEvent(new Event('change'));
@@ -90,9 +88,7 @@ describe('renderApp', () => {
     store.addTask({ title: 'Has a due date' });
     renderApp(container, store);
 
-    const dueInput = container.querySelector<HTMLInputElement>(
-      'input[aria-label^="Due date for"]',
-    );
+    const dueInput = container.querySelector<HTMLInputElement>('input[aria-label^="Due date for"]');
     expect(dueInput).not.toBeNull();
     dueInput!.value = '2030-05-01';
     dueInput!.dispatchEvent(new Event('change'));
@@ -144,6 +140,114 @@ describe('renderApp', () => {
 
     expect(store.getChildren(parent.id)).toHaveLength(1);
     expect(container.querySelectorAll('.task-list--nested .task-item')).toHaveLength(1);
+  });
+});
+
+describe('renderApp search/filter bar', () => {
+  let container: HTMLDivElement;
+  let store: TaskStore;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    container = document.createElement('div');
+    store = new TaskStore();
+  });
+
+  function getSearchInput(): HTMLInputElement {
+    const input = container.querySelector<HTMLInputElement>('.search-filter-bar__text');
+    if (!input) {
+      throw new Error('Search input not found');
+    }
+    return input;
+  }
+
+  function getStatusSelect(): HTMLSelectElement {
+    const select = container.querySelector<HTMLSelectElement>('.search-filter-bar__status');
+    if (!select) {
+      throw new Error('Status filter select not found');
+    }
+    return select;
+  }
+
+  function getClearButton(): HTMLButtonElement {
+    const button = container.querySelector<HTMLButtonElement>('.search-filter-bar__clear');
+    if (!button) {
+      throw new Error('Clear filters button not found');
+    }
+    return button;
+  }
+
+  function visibleTitles(): string[] {
+    return Array.from(container.querySelectorAll<HTMLInputElement>('.task-item__title')).map(
+      (input) => input.value,
+    );
+  }
+
+  it('typing a search term hides non-matching tasks and keeps matching ones visible', () => {
+    store.addTask({ title: 'Write quarterly report' });
+    store.addTask({ title: 'Buy groceries' });
+    renderApp(container, store);
+
+    const searchInput = getSearchInput();
+    searchInput.value = 'quarterly';
+    searchInput.dispatchEvent(new Event('input'));
+
+    expect(visibleTitles()).toEqual(['Write quarterly report']);
+    expect(container.querySelector('.task-list__no-results')).toBeNull();
+  });
+
+  it('keeps a parent task visible when only its sub-task matches the filter', () => {
+    const parent = store.addTask({ title: 'Project Alpha' });
+    store.addTask({ title: 'Find this nested item', parentId: parent.id });
+    store.addTask({ title: 'Project Beta' });
+    renderApp(container, store);
+
+    const searchInput = getSearchInput();
+    searchInput.value = 'nested';
+    searchInput.dispatchEvent(new Event('input'));
+
+    expect(visibleTitles()).toEqual(['Project Alpha', 'Find this nested item']);
+  });
+
+  it('selecting the completed status filter hides incomplete tasks', () => {
+    store.addTask({ title: 'Incomplete task' });
+    const completedTask = store.addTask({ title: 'Completed task' });
+    store.toggleCompleted(completedTask.id);
+    renderApp(container, store);
+
+    const statusSelect = getStatusSelect();
+    statusSelect.value = 'completed';
+    statusSelect.dispatchEvent(new Event('change'));
+
+    expect(visibleTitles()).toEqual(['Completed task']);
+  });
+
+  it('clearing filters restores the full list', () => {
+    store.addTask({ title: 'Write quarterly report' });
+    store.addTask({ title: 'Buy groceries' });
+    renderApp(container, store);
+
+    const searchInput = getSearchInput();
+    searchInput.value = 'quarterly';
+    searchInput.dispatchEvent(new Event('input'));
+    expect(visibleTitles()).toEqual(['Write quarterly report']);
+
+    getClearButton().click();
+
+    expect(searchInput.value).toBe('');
+    expect(visibleTitles().sort()).toEqual(['Buy groceries', 'Write quarterly report'].sort());
+  });
+
+  it('shows a distinct no-results message when no task matches the filter', () => {
+    store.addTask({ title: 'Buy groceries' });
+    renderApp(container, store);
+
+    const searchInput = getSearchInput();
+    searchInput.value = 'nonexistent search term';
+    searchInput.dispatchEvent(new Event('input'));
+
+    expect(container.querySelector('.task-list__no-results')).not.toBeNull();
+    expect(container.querySelector('.task-list__empty')).toBeNull();
   });
 });
 

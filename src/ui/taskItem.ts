@@ -7,8 +7,18 @@ import { createTaskReference, type Task, type TaskPriority } from '../task';
 import type { TaskStore } from '../taskStore';
 import { buildPrioritySelect, buildTaskForm } from './taskForm';
 
-/** Builds the `<li>` for `task`, recursively including its sub-tasks. */
-export function buildTaskItem(task: Task, store: TaskStore, onChanged: () => void): HTMLLIElement {
+/**
+ * Builds the `<li>` for `task`, recursively including its sub-tasks.
+ * `visibleIds` restricts which sub-tasks are rendered in the nested list
+ * (see `./searchFilter.ts`'s `getVisibleTaskIds`); pass `undefined` (the
+ * default) to render every sub-task unfiltered.
+ */
+export function buildTaskItem(
+  task: Task,
+  store: TaskStore,
+  onChanged: () => void,
+  visibleIds?: ReadonlySet<string>,
+): HTMLLIElement {
   const item = document.createElement('li');
   item.className = 'task-item';
   if (task.completed) {
@@ -70,7 +80,7 @@ export function buildTaskItem(task: Task, store: TaskStore, onChanged: () => voi
 
   const datesRow = buildDatesRow(task, store, onChanged);
   const referencesSection = buildReferencesSection(task, store, onChanged);
-  const subtasksSection = buildSubtasksSection(task, store, onChanged);
+  const subtasksSection = buildSubtasksSection(task, store, onChanged, visibleIds);
 
   item.appendChild(mainRow);
   item.appendChild(descriptionInput);
@@ -132,7 +142,11 @@ function buildDatesRow(task: Task, store: TaskStore, onChanged: () => void): HTM
   return row;
 }
 
-function buildReferencesSection(task: Task, store: TaskStore, onChanged: () => void): HTMLDivElement {
+function buildReferencesSection(
+  task: Task,
+  store: TaskStore,
+  onChanged: () => void,
+): HTMLDivElement {
   const section = document.createElement('div');
   section.className = 'task-item__references';
 
@@ -200,16 +214,23 @@ function buildReferencesSection(task: Task, store: TaskStore, onChanged: () => v
   return section;
 }
 
-function buildSubtasksSection(task: Task, store: TaskStore, onChanged: () => void): HTMLDivElement {
+function buildSubtasksSection(
+  task: Task,
+  store: TaskStore,
+  onChanged: () => void,
+  visibleIds: ReadonlySet<string> | undefined,
+): HTMLDivElement {
   const section = document.createElement('div');
   section.className = 'task-item__subtasks';
 
-  const children = store.getChildren(task.id);
+  const children = store
+    .getChildren(task.id)
+    .filter((child) => visibleIds === undefined || visibleIds.has(child.id));
   if (children.length > 0) {
     const childList = document.createElement('ul');
     childList.className = 'task-list task-list--nested';
     for (const child of children) {
-      childList.appendChild(buildTaskItem(child, store, onChanged));
+      childList.appendChild(buildTaskItem(child, store, onChanged, visibleIds));
     }
     section.appendChild(childList);
   }

@@ -31,6 +31,12 @@ locally in your browser — no server or account required.
   up-to-date backup on disk. Browsers don't allow a custom "export before
   you go?" dialog on exit, so this happens silently instead of via a prompt
   you'd need to respond to — see [AGENT.md](./AGENT.md#exit-prompt) for why.
+- **Search and filter** — a search/filter bar above the task list lets you
+  search by title/description text (live, as you type) and filter by
+  priority, status (active/completed), and due-date urgency (overdue, due
+  soon, upcoming, no due date). A parent task stays visible if any of its
+  sub-tasks match, so you can always find a matching sub-task; "Clear
+  filters" resets the bar and restores the full list.
 
 > **Status:** Local task storage, a basic task list UI
 > (add/edit/delete/complete, per
@@ -110,6 +116,26 @@ You don't need to remember to export before leaving: as long as you have at
 least one task, closing the tab, refreshing, or navigating away
 automatically downloads a fresh `TaskManager-<YYYY-MM-DD>.json` backup in
 the background — no confirmation dialog to dismiss.
+
+### Search and filter
+
+Use the search/filter bar between the add-task form and the task list to
+narrow down what's shown:
+
+- **Search** — type in the text box to match tasks whose title or
+  description contains your search term (case-insensitive, substring
+  match); results update as you type.
+- **Priority / Status / Due date** — use the dropdowns to filter to a
+  specific priority, active-only or completed-only tasks, or a due-date
+  urgency bucket (overdue, due soon, upcoming, or no due date).
+- All active criteria must match simultaneously (e.g. a priority filter and
+  a search term combine).
+- Sub-tasks are filtered the same way, and a parent task is kept visible
+  whenever one of its (possibly nested) sub-tasks matches, so filtering
+  never hides a matching sub-task inside a collapsed-looking parent.
+- **Clear filters** resets the bar and restores the full, unfiltered list.
+- If no task matches the current search/filters, a "No tasks match your
+  search/filters" message is shown in place of the list.
 
 ### PWA & update notifications
 
