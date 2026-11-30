@@ -2,7 +2,8 @@
 
 Task Manager is a Progressive Web Application (PWA) that helps you keep
 track of things you're working on or need to do. It is hosted on
-[GitHub Pages](https://pages.github.com/) and stores all of your data
+[GitHub Pages](https://pages.github.com/) at
+**<https://rydevops.github.io/taskmanager/>** and stores all of your data
 locally in your browser — no server or account required.
 
 ## Features
@@ -57,6 +58,15 @@ npm run typecheck  # type-check without emitting output
 ```
 
 See [AGENT.md](./AGENT.md) for the full list of tooling choices.
+
+## Deployment
+
+The app is automatically built and deployed to GitHub Pages at
+<https://rydevops.github.io/taskmanager/> whenever changes are pushed to
+`main`, via the `.github/workflows/deploy.yml` GitHub Actions workflow
+(`npm ci` → `npm run build` → publish `build/` using
+`actions/upload-pages-artifact` + `actions/deploy-pages`). See
+[AGENT.md](./AGENT.md#deployment) for full details.
 
 ## Usage
 

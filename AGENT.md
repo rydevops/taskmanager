@@ -18,7 +18,8 @@ keep track of things they are working on or need to do. Key characteristics:
   Backup files must be named `TaskManager-<YYYY-MM-DD>.json`.
 - On load/refresh, the application should check for a new version and, if one
   is available, ask the user if they want to reload to get the update.
-- The application is hosted via **GitHub Pages**.
+- The application is hosted via **GitHub Pages**, live at
+  <https://rydevops.github.io/taskmanager/>.
 
 ## Folder Structure
 
@@ -28,6 +29,8 @@ repository:
 
 ```
 /
+├── .github/
+│   └── workflows/  # CI/CD GitHub Actions workflows (e.g. deploy.yml)
 ├── src/            # Node.js application source code used to build the PWA
 ├── test/            # All unit tests and browser-based tests
 ├── scripts/         # Node.js helper scripts used by npm scripts (e.g. build)
@@ -55,7 +58,13 @@ Rules for this structure:
   build tooling produces a `dist/` folder, the required output files must be
   copied from `dist/` into `build/` as part of the build process — `dist/`
   itself is a build artifact, not the deployable folder. `npm run build` does
-  this automatically via `scripts/copy-build.js`.
+  this automatically via `scripts/copy-build.js`. Both `dist/` and `build/`
+  are gitignored (`/dist`, `/build`): the GitHub Pages deployment workflow
+  (see **Deployment** below) regenerates `build/` in CI and uploads it
+  directly as a Pages artifact, so neither folder needs to be committed.
+- `.github/workflows/` contains GitHub Actions workflow definitions, e.g.
+  `deploy.yml` which builds and deploys `build/` to GitHub Pages on every
+  push to `main`.
 - Do not scatter application code, tests, or build output outside of these
   folders. If a new top-level area of functionality is introduced, this
   section of AGENT.md must be updated to describe where it lives.
@@ -101,6 +110,32 @@ project (no UI framework yet). Build/tooling choices, as required by
   caching), runs `npm ci`, and then runs `npm run lint`, `npm run
   typecheck`, `npm test`, and `npm run build` as separate steps so a
   failure is clearly attributable to the stage that caused it.
+- **Base path:** `vite.config.ts` sets `base: '/taskmanager/'` because this
+  is a GitHub Pages *project* site served from
+  `https://rydevops.github.io/taskmanager/` rather than the root of a
+  `<user>.github.io` domain. If the repository is ever renamed, or the site
+  is moved to a custom domain/root site, this `base` value must be updated
+  to match (use `base: '/'` for a root/custom-domain site).
+
+## Deployment
+
+The app is deployed to **GitHub Pages** via the `deploy.yml` GitHub Actions
+workflow in `.github/workflows/`:
+
+- **Trigger:** every push to `main`, plus a manual `workflow_dispatch`
+  trigger for on-demand redeploys.
+- **Build job:** runs `npm ci` then `npm run build` (producing `build/`),
+  and uploads `build/` as a Pages artifact via
+  `actions/upload-pages-artifact`.
+- **Deploy job:** publishes that artifact via `actions/deploy-pages` to the
+  `github-pages` environment. The workflow requests `pages: write` and
+  `id-token: write` permissions, which `actions/deploy-pages` requires.
+- **Live URL:** <https://rydevops.github.io/taskmanager/>.
+- **One-time manual setup required:** in the repository's Settings → Pages,
+  the "Source" must be set to **GitHub Actions** (instead of "Deploy from a
+  branch"). This is a repo-settings change that cannot be made via code and
+  must be done once by a repo admin before the workflow can successfully
+  publish.
 
 ## House Rules
 
@@ -142,8 +177,7 @@ As of [issue #3](https://github.com/rydevops/taskmanager/issues/3):
 
 - A `.gitignore` has been added, covering `node_modules/`, the `/dist`
   build-artifact folder, `.env` files, logs, coverage output, editor/IDE
-  files, and OS files. The deployable `build/` folder is intentionally
-  **not** ignored, since it is committed and served via GitHub Pages.
+  files, and OS files.
 
 As of [issue #4](https://github.com/rydevops/taskmanager/issues/4):
 
@@ -204,6 +238,20 @@ As of [issue #8](https://github.com/rydevops/taskmanager/issues/8) (part of
   pass. IndexedDB, export/import, the exit-prompt, and the version-check
   prompt are still not implemented (see Next Steps).
 
+As of [issue #13](https://github.com/rydevops/taskmanager/issues/13) (part of
+[issue #5](https://github.com/rydevops/taskmanager/issues/5)):
+
+- A GitHub Actions workflow (`.github/workflows/deploy.yml`) builds the app
+  and deploys the `build/` folder to GitHub Pages on every push to `main`
+  (and via manual `workflow_dispatch`). See the new **Deployment** section
+  above for details.
+- `vite.config.ts` now sets `base: '/taskmanager/'` so built asset URLs
+  resolve correctly when served from the GitHub Pages project site at
+  <https://rydevops.github.io/taskmanager/>.
+- **Note:** the repository's Settings → Pages "Source" must be set to
+  **GitHub Actions** (a one-time, manual repo-settings change) before the
+  workflow can successfully publish the site.
+
 ## Next Steps (for the next agent)
 
 The following have **not** been implemented yet and are good candidates for
@@ -216,8 +264,6 @@ follow-up issues/PRs:
 - Implement a "beforeunload"/exit prompt offering to export a backup.
 - Implement a service-worker based version-check that prompts the user to
   reload when a new version is available.
-- Set up GitHub Pages deployment from the `build/` folder (produced by
-  `npm run build`).
 - Add more unit tests and browser-based tests under `test/` as real
   functionality is implemented.
 - Update this file and `README.md` as each of the above lands.
