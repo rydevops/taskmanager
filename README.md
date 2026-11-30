@@ -13,6 +13,13 @@ locally in your browser — no server or account required.
 - **Basic task management** — add a task (title + optional description),
   edit its title/description inline, mark it complete/incomplete, and
   delete it.
+- **Markdown titles/descriptions** — task titles and descriptions support a
+  small set of Markdown syntax (headings, bold/italic, inline code, fenced
+  code blocks, links, and lists). Each task defaults to a rendered
+  (read-only) view; clicking (or pressing Enter/Space on) the rendered text
+  switches it to a plain-text editor showing the raw Markdown source, and
+  committing the edit (blur, or Enter for the title) switches back to the
+  rendered view and saves the change.
 - **Backup export** — click "Export" at any time to download your current
   data as a `TaskManager-<YYYY-MM-DD>.json` file.
 - **Backup import** — click "Import" and pick a previously exported
@@ -90,8 +97,10 @@ form at the top to add a task (title required, description optional). Each
 task in the list below can be:
 
 - **Marked complete/incomplete** via its checkbox.
-- **Edited** by changing its title or description text and leaving the
-  field (`change`/blur).
+- **Edited** by clicking its rendered title/description (or pressing
+  Enter/Space when focused) to reveal a plain-text editor with the raw
+  Markdown source, typing the change, then leaving the field (blur, or
+  Enter for the title) to save it and switch back to the rendered view.
 - **Deleted** via its "Delete" button.
 
 All tasks are saved to the browser's `localStorage` after every change, so
@@ -126,6 +135,17 @@ load or refresh), a small banner appears asking whether you'd like to
 reload to get it. Choosing "Reload" activates the new version and reloads
 the page; choosing "Dismiss" keeps you on the current version until your
 next full reload.
+
+### Markdown rendering
+
+Task titles and descriptions accept Markdown. The conversion to HTML is done
+by a small, purpose-built renderer in `src/markdown.ts` (no external
+dependency): it supports `#`-`######` headings, `**bold**`/`__bold__`,
+`*italic*`/`_italic_`, `` `inline code` ``, fenced ``` code blocks ```,
+`[label](url)` links (restricted to `http(s)`/`mailto` URLs), and
+bulleted/numbered lists. All other text is HTML-escaped, so pasting raw HTML
+or script tags into a title/description is always rendered as inert text,
+never executed.
 
 ## Contributing
 

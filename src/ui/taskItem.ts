@@ -3,9 +3,98 @@
  * references editor, sub-task list, and an "Add sub-task" control. Split
  * out of `ui.ts` (see [issue #23](https://github.com/rydevops/taskmanager/issues/23)).
  */
+import { renderMarkdown } from '../markdown';
 import { createTaskReference, type Task, type TaskPriority } from '../task';
 import type { TaskStore } from '../taskStore';
 import { buildPrioritySelect, buildTaskForm } from './taskForm';
+
+/**
+ * Builds a view/edit toggle pair for a Markdown-bearing task field (title or
+ * description): a rendered (HTML) element shown by default that switches to
+ * a raw-source editor (`<input>` or `<textarea>`) when activated by click or
+ * keyboard (Enter/Space), and switches back to the rendered view once the
+ * edit is committed (blur, or Enter for single-line fields).
+ *
+ * The rendered element is given `role="button"` and `tabindex="0"` so it is
+ * keyboard-reachable and its purpose is announced to assistive tech, since a
+ * plain `<div>`/`<span>` with only a click handler would not be.
+ */
+function buildMarkdownField(options: {
+  initialValue: string;
+  ariaLabelPrefix: string;
+  className: string;
+  multiline: boolean;
+  onCommit: (value: string) => void;
+}): HTMLDivElement {
+  const { ariaLabelPrefix, className, multiline, onCommit } = options;
+  let currentValue = options.initialValue;
+
+  const wrapper = document.createElement('div');
+  wrapper.className = `${className}-wrapper`;
+
+  const rendered = document.createElement('div');
+  rendered.className = `${className} ${className}--rendered`;
+  rendered.setAttribute('role', 'button');
+  rendered.setAttribute('tabindex', '0');
+  rendered.setAttribute('aria-label', `${ariaLabelPrefix} (click or press Enter to edit)`);
+  rendered.style.whiteSpace = 'pre-wrap';
+  rendered.style.cursor = 'pointer';
+
+  const editor: HTMLInputElement | HTMLTextAreaElement = multiline
+    ? document.createElement('textarea')
+    : document.createElement('input');
+  if (editor instanceof HTMLInputElement) {
+    editor.type = 'text';
+  } else {
+    editor.rows = 2;
+  }
+  editor.className = `${className} ${className}--editor`;
+  editor.setAttribute('aria-label', `Edit ${ariaLabelPrefix}`);
+  editor.hidden = true;
+
+  function showRendered(): void {
+    rendered.innerHTML = currentValue.trim().length > 0 ? renderMarkdown(currentValue) : '';
+    rendered.hidden = false;
+    editor.hidden = true;
+  }
+
+  function showEditor(): void {
+    editor.value = currentValue;
+    rendered.hidden = true;
+    editor.hidden = false;
+    editor.focus();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+  }
+
+  function commit(): void {
+    currentValue = editor.value;
+    onCommit(currentValue);
+    showRendered();
+  }
+
+  rendered.addEventListener('click', showEditor);
+  rendered.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      showEditor();
+    }
+  });
+
+  editor.addEventListener('blur', commit);
+  if (!multiline) {
+    editor.addEventListener('keydown', (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === 'Enter') {
+        event.preventDefault();
+        editor.blur();
+      }
+    });
+  }
+
+  showRendered();
+  wrapper.appendChild(rendered);
+  wrapper.appendChild(editor);
+  return wrapper;
+}
 
 /** Builds the `<li>` for `task`, recursively including its sub-tasks. */
 export function buildTaskItem(task: Task, store: TaskStore, onChanged: () => void): HTMLLIElement {
@@ -27,14 +116,15 @@ export function buildTaskItem(task: Task, store: TaskStore, onChanged: () => voi
     onChanged();
   });
 
-  const titleInput = document.createElement('input');
-  titleInput.type = 'text';
-  titleInput.className = 'task-item__title';
-  titleInput.value = task.title;
-  titleInput.setAttribute('aria-label', 'Edit task title');
-  titleInput.addEventListener('change', () => {
-    store.updateTask(task.id, { title: titleInput.value });
-    onChanged();
+  const titleField = buildMarkdownField({
+    initialValue: task.title,
+    ariaLabelPrefix: `task title "${task.title}"`,
+    className: 'task-item__title',
+    multiline: false,
+    onCommit: (value) => {
+      store.updateTask(task.id, { title: value });
+      onChanged();
+    },
   });
 
   const prioritySelect = buildPrioritySelect(task.priority, `Priority for "${task.title}"`);
@@ -54,18 +144,19 @@ export function buildTaskItem(task: Task, store: TaskStore, onChanged: () => voi
   });
 
   mainRow.appendChild(completedCheckbox);
-  mainRow.appendChild(titleInput);
+  mainRow.appendChild(titleField);
   mainRow.appendChild(prioritySelect);
   mainRow.appendChild(deleteButton);
 
-  const descriptionInput = document.createElement('textarea');
-  descriptionInput.className = 'task-item__description';
-  descriptionInput.rows = 2;
-  descriptionInput.value = task.description;
-  descriptionInput.setAttribute('aria-label', 'Edit task description');
-  descriptionInput.addEventListener('change', () => {
-    store.updateTask(task.id, { description: descriptionInput.value });
-    onChanged();
+  const descriptionField = buildMarkdownField({
+    initialValue: task.description,
+    ariaLabelPrefix: `description for "${task.title}"`,
+    className: 'task-item__description',
+    multiline: true,
+    onCommit: (value) => {
+      store.updateTask(task.id, { description: value });
+      onChanged();
+    },
   });
 
   const datesRow = buildDatesRow(task, store, onChanged);
@@ -73,7 +164,7 @@ export function buildTaskItem(task: Task, store: TaskStore, onChanged: () => voi
   const subtasksSection = buildSubtasksSection(task, store, onChanged);
 
   item.appendChild(mainRow);
-  item.appendChild(descriptionInput);
+  item.appendChild(descriptionField);
   item.appendChild(datesRow);
   item.appendChild(referencesSection);
   item.appendChild(subtasksSection);
@@ -132,7 +223,11 @@ function buildDatesRow(task: Task, store: TaskStore, onChanged: () => void): HTM
   return row;
 }
 
-function buildReferencesSection(task: Task, store: TaskStore, onChanged: () => void): HTMLDivElement {
+function buildReferencesSection(
+  task: Task,
+  store: TaskStore,
+  onChanged: () => void,
+): HTMLDivElement {
   const section = document.createElement('div');
   section.className = 'task-item__references';
 

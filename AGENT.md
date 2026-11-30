@@ -476,6 +476,49 @@ As a CI fix on [PR #21](https://github.com/rydevops/taskmanager/pull/21):
   `engines.node` field in `package.json` to `>=26` (see **Tooling** above),
   matching a Node version `jsdom`/`undici` actually support.
 
+As of [issue #23](https://github.com/rydevops/taskmanager/issues/23)
+(Markdown rendering for title/description, one of several parallel
+workstreams branched off the `issue-23-modernize-task-manager` tracking
+branch — see **House Rules** above re: no auto-merge to `main`):
+
+- Added `src/markdown.ts`: a small, deliberately-limited, dependency-free
+  Markdown-to-HTML converter (`renderMarkdown`). **Design decision:** rather
+  than adding `marked`/`dompurify` (or similar) as dependencies, a
+  purpose-built renderer was implemented because the supported syntax
+  surface needed for short task titles/descriptions is small (headings,
+  bold/italic, inline code, fenced code blocks, links, lists), and escaping
+  all text up front (before substituting in any markdown-derived HTML)
+  makes the output provably safe to assign via `innerHTML` without a
+  separate sanitization pass — no raw HTML, `<script>` tags, or `on*`
+  attributes can ever appear in the output, and link URLs are restricted to
+  `http(s)`/`mailto` schemes. This keeps the dependency list unchanged.
+- `src/ui/taskItem.ts` now renders each task's title and description as
+  Markdown by default (`buildMarkdownField`, a reusable view/edit toggle):
+  a rendered `<div>` (with `role="button"`, `tabindex="0"`, and an
+  `aria-label` describing the field and how to edit it) is shown in place
+  of a raw input/textarea. Clicking it, or activating it with Enter/Space
+  while focused, swaps in a plain `<input>` (title) or `<textarea>`
+  (description, preserving the existing multi-line editing support) showing
+  the raw Markdown source; committing the edit (blur for both, or Enter for
+  the single-line title field) calls `TaskStore.updateTask` and switches
+  back to the rendered view. `src/ui/taskForm.ts` (the brand-new-task
+  creation form) is unchanged — it still uses plain inputs while composing
+  a new task.
+- No global stylesheet or `index.html` changes were made (that is a
+  separate, parallel workstream's responsibility per the issue). The only
+  styling applied is inline (`element.style.whiteSpace = 'pre-wrap'` and
+  `cursor: pointer` on the rendered view elements) plus scoped class names
+  (`task-item__title--rendered`/`--editor`,
+  `task-item__description--rendered`/`--editor`) for later styling.
+- Unit tests were added: `test/markdown.test.ts` (renderer output for each
+  supported construct, plus XSS-safety checks for raw `<img onerror>` and
+  `<script>` input) and `test/taskItem.test.ts` (default view mode, click/
+  keyboard activation switching to the editor with the raw source value,
+  and committing an edit persisting via `TaskStore.updateTask` and
+  re-rendering the view with the new content).
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
+
 ## Next Steps (for the next agent)
 
 The following have **not** been implemented yet and are good candidates for
