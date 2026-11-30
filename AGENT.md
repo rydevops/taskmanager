@@ -414,6 +414,35 @@ followed by every agent:
    for Claude models are specifically requested.
 9. **When in doubt about the requested activity, ask questions** rather than
    guessing at intent.
+10. **This repository only allows "Rebase and merge" on pull requests** —
+    merge commits and squash merges are disabled in the repo's merge-button
+    settings (`allow_merge_commit: false`, `allow_squash_merge: false`,
+    `allow_rebase_merge: true`). This has an important consequence: **a
+    branch/PR must have a linear history free of merge commits before it can
+    be merged without conflicts.** GitHub's "Mergeable" / conflict check
+    (and `gh pr view`'s `mergeable`/`mergeStateStatus` fields) only reflects
+    a regular three-way merge of the branch tip against the base — it does
+    **not** reflect whether "Rebase and merge" will succeed, because
+    rebasing replays each of the branch's underlying commits individually
+    (dropping merge commits and reapplying their two parents' original,
+    possibly-conflicting diffs), not the already-resolved merge result. A
+    branch can therefore show as cleanly "Mergeable" while still hitting
+    conflicts when the "Rebase and merge" button is actually used.
+    - **Avoid creating merge commits on any branch destined for a PR/rebase
+      merge.** In particular, when combining multiple feature branches into
+      a single tracking branch (e.g. for parallel sub-task work), do **not**
+      use `git merge --no-ff`. Instead, either rebase each feature branch
+      onto the tracking branch one at a time (resolving conflicts as part of
+      the rebase, which keeps history linear), or — more robustly, since
+      agent-authored sibling commits were never written to stack cleanly on
+      top of each other — collapse the combined result into a single linear
+      commit via `git merge --squash <branch>` (apply the full diff with no
+      merge commit, then make one plain commit) before pushing/opening the
+      PR.
+    - Before telling a user a PR is ready to merge, verify it is actually
+      rebase-mergeable: confirm `git log <base>..<branch>` contains **no**
+      merge commits (no commits with more than one parent), in addition to
+      checking `gh pr view <number> --json mergeable,mergeStateStatus`.
 
 ## Current Status
 
@@ -720,6 +749,27 @@ re: no auto-merge to `main`):
   task list empty.
 - `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
   pass.
+
+As a follow-up fix on [issue #23](https://github.com/rydevops/taskmanager/issues/23)
+(PR [#24](https://github.com/rydevops/taskmanager/pull/24)):
+
+- The `issue-23-modernize-task-manager` tracking branch was originally built
+  by `git merge --no-ff`-ing the 4 parallel feature branches in sequence,
+  producing 4 merge commits with hand-resolved conflicts. `gh pr view`
+  reported the PR as cleanly "Mergeable", but attempting to actually merge
+  it failed with conflicts, because this repository only allows **"Rebase
+  and merge"** (see new **House Rules** item above) — rebasing replays the
+  branch's individual commits (including each feature branch's original,
+  unresolved-against-each-other diffs) rather than reusing the merge
+  commits' resolutions.
+- Fixed by flattening the tracking branch: `git merge --squash` the full
+  branch onto a fresh branch cut from `main`, producing one linear commit
+  with an identical resulting tree (verified via an empty `git diff` against
+  the prior merge-commit-based tip), then force-pushing it to replace
+  `issue-23-modernize-task-manager`. `npm run lint`, `npm run typecheck`,
+  `npm test`, and `npm run build` all still pass; the PR is now a single
+  commit with `mergeable_state: clean` and merges via "Rebase and merge"
+  with no conflicts.
 
 ## Next Steps (for the next agent)
 
