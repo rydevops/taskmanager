@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+coverage
+package-lock.json
+
+# Pre-existing root docs use CRLF line endings; leave their formatting
+# untouched by this scaffold so unrelated reformatting isn't introduced.
+AGENT.md
+CLAUDE.md
+README.md
