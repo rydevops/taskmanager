@@ -109,7 +109,14 @@ project (no UI framework yet). Build/tooling choices, as required by
 - **Unit tests:** [Vitest](https://vitest.dev/) with a `jsdom` environment,
   configured in `vite.config.ts`. Tests live in `test/**/*.test.ts`. Run
   `npm test` (single run) or `npm run test:watch` (watch mode); `npm run
-  coverage` produces a coverage report via `@vitest/coverage-v8`.
+  coverage` produces a coverage report via `@vitest/coverage-v8`. The test
+  `pool` is set to `'threads'` (worker_threads) instead of Vitest's default
+  `'forks'` (`child_process.fork()`): the CI runner (`ubuntu-latest`) can
+  leave an empty `NODE_CHANNEL_FD` env var set, which breaks the IPC
+  channel `'forks'` relies on and makes every test file fail to even start
+  with `TypeError: Cannot read properties of undefined (reading 'bind')`
+  inside tinypool's forked worker entry point — `'threads'` doesn't use
+  that IPC mechanism, so it isn't affected.
 - **Build output:** `npm run build` runs `vite build` (producing `dist/`)
   and then `scripts/copy-build.js`, which copies `dist/` into `build/` per
   the folder-structure rules above. Neither `dist/` nor `build/` output is
@@ -454,6 +461,17 @@ As of [issue #20](https://github.com/rydevops/taskmanager/issues/20):
   auto-merge workflow, bot, or branch-protection auto-merge setting
   configured), so this change is documentation-only, establishing the rule
   for any future automation that might otherwise be added.
+
+As a CI fix on [PR #21](https://github.com/rydevops/taskmanager/pull/21):
+
+- The CI workflow's `Test` step (`npm test`) started failing on every test
+  file with `TypeError: Cannot read properties of undefined (reading
+  'bind')` in tinypool's forked worker entry point, because the
+  `ubuntu-latest` runner leaves an empty `NODE_CHANNEL_FD` env var set,
+  which breaks the IPC channel Vitest's default `'forks'` pool
+  (`child_process.fork()`) relies on. Fixed by setting `test.pool:
+  'threads'` in `vite.config.ts` (see **Tooling** above), which uses
+  `worker_threads` instead and isn't affected by that env var.
 
 ## Next Steps (for the next agent)
 
