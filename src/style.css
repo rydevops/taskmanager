@@ -29,9 +29,17 @@
  */
 
 :root {
-  --color-bg: #f4f5f7;
+  /*
+   * The page background sits a visible step darker than --color-surface
+   * (the cards/panels), and --color-border/--shadow-* are a bit stronger
+   * than a typical minimal light theme, so sections "frame" themselves
+   * against the page the same way the dark palette's --color-bg/
+   * --color-surface step does, rather than everything blending into one
+   * undifferentiated white area.
+   */
+  --color-bg: #e7e9ee;
   --color-surface: #ffffff;
-  --color-border: #e1e4e8;
+  --color-border: #d3d8e0;
   --color-text: #1f2328;
   --color-text-muted: #59636e;
   --color-accent: #2f6feb;
@@ -45,8 +53,8 @@
   --color-overdue-bg: #ffecec;
   --color-overdue-border: #d1242f;
   --color-success-bg: #eef9f0;
-  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --shadow-md: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --shadow-sm: 0 1px 3px rgba(16, 24, 40, 0.1);
+  --shadow-md: 0 4px 14px rgba(16, 24, 40, 0.12);
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
