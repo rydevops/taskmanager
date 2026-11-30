@@ -25,20 +25,24 @@ locally in your browser — no server or account required.
   device/desktop. Whenever a new version is deployed, the next time you
   load or refresh the app a small banner asks whether you'd like to reload
   to get the update — nothing is ever applied silently.
-
-## Planned Features
-
-- You'll also be prompted to export a backup when you exit the application.
+- **Automatic exit backup** — whenever you close the tab or navigate away
+  (and you have at least one task), a fresh `TaskManager-<YYYY-MM-DD>.json`
+  backup is downloaded automatically, so you always leave with an
+  up-to-date backup on disk. Browsers don't allow a custom "export before
+  you go?" dialog on exit, so this happens silently instead of via a prompt
+  you'd need to respond to — see [AGENT.md](./AGENT.md#exit-prompt) for why.
 
 > **Status:** Local task storage, a basic task list UI
 > (add/edit/delete/complete, per
 > [issue #8](https://github.com/rydevops/taskmanager/issues/8)), backup
 > export/import (per
-> [issue #9](https://github.com/rydevops/taskmanager/issues/9)), and
+> [issue #9](https://github.com/rydevops/taskmanager/issues/9)),
 > PWA/service worker support with an update-notification prompt (per
-> [issue #11](https://github.com/rydevops/taskmanager/issues/11)) are all
-> implemented. The exit prompt is not yet implemented. See
-> [AGENT.md](./AGENT.md) for the current status and planned next steps.
+> [issue #11](https://github.com/rydevops/taskmanager/issues/11)), and an
+> automatic exit backup (per
+> [issue #10](https://github.com/rydevops/taskmanager/issues/10)) are all
+> implemented. See [AGENT.md](./AGENT.md) for the current status and
+> planned next steps.
 
 ## Project Structure
 
@@ -101,6 +105,11 @@ Use the backup controls above the form to move data between browsers/devices:
   is valid, your current tasks are replaced with its contents and the list
   re-renders. If the file is missing, corrupt, or not a valid backup, an
   error message is shown and your existing data is left untouched.
+
+You don't need to remember to export before leaving: as long as you have at
+least one task, closing the tab, refreshing, or navigating away
+automatically downloads a fresh `TaskManager-<YYYY-MM-DD>.json` backup in
+the background — no confirmation dialog to dismiss.
 
 ### PWA & update notifications
 
