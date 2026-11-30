@@ -167,6 +167,43 @@ As of [issue #12](https://github.com/rydevops/taskmanager/issues/12):
   separate steps, using the Node.js version from `.nvmrc`. See the updated
   **Tooling** section above for details.
 
+As of [issue #8](https://github.com/rydevops/taskmanager/issues/8) (part of
+[issue #5](https://github.com/rydevops/taskmanager/issues/5)):
+
+- A typed task data model has been added (`src/task.ts`): the `Task`
+  interface (`id`, `title`, `description`, `completed`, `createdAt`,
+  `updatedAt`, all strictly typed, no `any`), plus `createTask` and
+  `applyTaskUpdate` helper functions that generate ids/timestamps and
+  validate that a task's title is non-empty.
+- Local persistence has been implemented using `localStorage`
+  (`src/storage.ts`): `loadTasks`/`saveTasks`/`clearTasks` serialize the full
+  task list as a single JSON array under the `taskmanager.tasks` key.
+  `loadTasks` defensively falls back to an empty array (rather than
+  throwing) if the stored data is missing, not valid JSON, or doesn't look
+  like an array of tasks, filtering out any malformed entries with a type
+  guard.
+- `src/taskStore.ts` adds a `TaskStore` class that holds the in-memory task
+  list, keeps it synchronized with `localStorage` on every mutation, and
+  exposes `getTasks` (most-recently-created first), `addTask`, `updateTask`,
+  `toggleCompleted`, and `deleteTask`.
+- `src/ui.ts` adds a framework-free DOM UI (`renderApp`): a form to add
+  tasks (title + optional description) and a list where each task can have
+  its title/description edited inline, be marked complete/incomplete via a
+  checkbox, and be deleted via a button. The list re-renders after every
+  mutation.
+- The placeholder `src/app.ts` module and its test have been removed;
+  `src/main.ts` now constructs a `TaskStore` and calls `renderApp` against
+  the `#app` element.
+- Unit tests were added under `test/` (`task.test.ts`, `storage.test.ts`,
+  `taskStore.test.ts`, `ui.test.ts`) covering the task model, storage layer
+  (including corrupt/invalid stored data), the `TaskStore` API, and basic
+  DOM interactions (add, toggle, delete) — run via jsdom with
+  `window.localStorage` used directly (no mocking needed since jsdom
+  provides a real in-memory `localStorage`).
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass. IndexedDB, export/import, the exit-prompt, and the version-check
+  prompt are still not implemented (see Next Steps).
+
 ## Next Steps (for the next agent)
 
 The following have **not** been implemented yet and are good candidates for
@@ -174,9 +211,6 @@ follow-up issues/PRs:
 
 - Choose and wire up a PWA plugin/service-worker strategy (e.g.
   `vite-plugin-pwa`).
-- Implement local browser storage for tasks (e.g. IndexedDB or
-  `localStorage`), with a typed data model (no `any` types), replacing the
-  placeholder `src/app.ts` module.
 - Implement export-to-JSON (`TaskManager-<YYYY-MM-DD>.json`) and import
   (wipe-and-restore) functionality.
 - Implement a "beforeunload"/exit prompt offering to export a backup.
