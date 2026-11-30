@@ -86,6 +86,13 @@ This repository has just been initialized. As of this change (addressing
   `src/`, `test/`, and `build/` folders described above do not exist yet and
   are planned structure for upcoming work.
 
+As of [issue #3](https://github.com/rydevops/taskmanager/issues/3):
+
+- A `.gitignore` has been added, covering `node_modules/`, the `/dist`
+  build-artifact folder, `.env` files, logs, coverage output, editor/IDE
+  files, and OS files. The deployable `build/` folder is intentionally
+  **not** ignored, since it is committed and served via GitHub Pages.
+
 ## Next Steps (for the next agent)
 
 The following have **not** been implemented yet and are good candidates for
