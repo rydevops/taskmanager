@@ -34,6 +34,7 @@ repository:
 ├── src/            # Node.js application source code used to build the PWA
 ├── test/            # All unit tests and browser-based tests
 ├── scripts/         # Node.js helper scripts used by npm scripts (e.g. build)
+├── public/          # Static assets copied verbatim into the build (e.g. PWA icons)
 ├── build/           # The actual, deployable application (served via GitHub Pages)
 ├── index.html       # Vite entry HTML page, references src/main.ts
 ├── vite.config.ts   # Vite build config + Vitest unit-test config
@@ -54,6 +55,10 @@ Rules for this structure:
   application.
 - `scripts/` contains small Node.js helper scripts invoked from `package.json`
   (currently just `copy-build.js`, used by `npm run build`).
+- `public/` contains static assets that Vite copies as-is into the build
+  output root (currently just `public/icons/`, the PWA manifest icons
+  referenced from the `manifest` option in `vite.config.ts` — see **PWA &
+  Update Notifications** below).
 - `build/` contains the actual application that gets deployed/served. If the
   build tooling produces a `dist/` folder, the required output files must be
   copied from `dist/` into `build/` as part of the build process — `dist/`
@@ -78,8 +83,16 @@ project (no UI framework yet). Build/tooling choices, as required by
 - **Runtime requirement:** Node.js `>=20` (see `.nvmrc` and the `engines`
   field in `package.json`).
 - **Build tool:** [Vite](https://vite.dev/). `index.html` is the entry point
-  and loads `src/main.ts`. A PWA plugin/service-worker strategy has not been
-  chosen yet — see Next Steps.
+  and loads `src/main.ts`.
+- **PWA/service worker:** [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/),
+  configured in `vite.config.ts` with `registerType: 'prompt'` (deliberately
+  **not** `'autoUpdate'`, so a new service worker/version is never applied
+  silently — see the **PWA & Update Notifications** section below). The
+  plugin also generates the web app manifest (name, icons, theme/background
+  colors, `start_url`/`scope`) from the `manifest` option, and the service
+  worker (`sw.js`) + precache manifest at build time (`generateSW` mode,
+  the plugin's default). Placeholder icons live in `public/icons/` and are
+  copied verbatim into the build output by Vite's static-asset handling.
 - **Language:** TypeScript in `strict` mode, with additional compiler
   options (`noImplicitAny`, `noUncheckedIndexedAccess`, `noUnusedLocals`,
   etc.) configured in `tsconfig.json`. Run `npm run typecheck` to type-check
@@ -117,7 +130,45 @@ project (no UI framework yet). Build/tooling choices, as required by
   is moved to a custom domain/root site, this `base` value must be updated
   to match (use `base: '/'` for a root/custom-domain site).
 
-## Deployment
+## PWA & Update Notifications
+
+Implemented in [issue #11](https://github.com/rydevops/taskmanager/issues/11)
+(part of [issue #5](https://github.com/rydevops/taskmanager/issues/5)):
+
+- **Service worker / manifest:** `vite-plugin-pwa` (configured in
+  `vite.config.ts`) generates the web app manifest
+  (`dist/manifest.webmanifest` at build time) and a service worker
+  (`dist/sw.js`) that precaches the built app shell, enabling install and
+  offline-start support. The manifest's `name`/`short_name`/icons/colors are
+  set via the plugin's `manifest` option; `start_url`/`scope` are set to
+  `/taskmanager/` to match the Vite `base` (see **Tooling** above).
+  `public/icons/icon-192.png` and `public/icons/icon-512.png` are simple
+  placeholder solid-color PNGs — replace them with real branded icons
+  whenever design assets are available.
+- **`registerType: 'prompt'`:** deliberately chosen over `'autoUpdate'` so a
+  newly-fetched service worker is never activated/applied without the user
+  being asked first, per the "ask the user if they want to reload" rule in
+  **Project Overview** above.
+- **Update prompt wiring:** `src/updatePrompt.ts` calls `registerSW` from
+  the `virtual:pwa-register` module (a Vite virtual module supplied by
+  `vite-plugin-pwa`; its types are pulled in via the
+  `/// <reference types="vite-plugin-pwa/client" />` declaration in
+  `src/vite-env.d.ts`). Its `onNeedRefresh` callback fires once a new
+  service worker has installed and is waiting; at that point
+  `showUpdateBanner` appends a small in-page banner (`#pwa-update-banner`,
+  not a native `window.confirm`) with "Reload" and "Dismiss" buttons. If the
+  user clicks "Reload", the `updateSW(true)` callback returned by
+  `registerSW` is invoked, which activates the new service worker and
+  reloads the page; "Dismiss" just removes the banner and takes no further
+  action (the user keeps using the current version until their next full
+  reload). `src/main.ts` calls `initUpdatePrompt()` once on startup.
+- **Testing:** `test/updatePrompt.test.ts` mocks the `virtual:pwa-register`
+  module with `vi.mock` (it cannot be resolved for real outside a Vite
+  build) and covers both the banner UI in isolation (render, reload click,
+  dismiss click, no duplicate banners) and the `registerSW`/`updateSW(true)`
+  wiring in `initUpdatePrompt`.
+
+
 
 The app is deployed to **GitHub Pages** via the `deploy.yml` GitHub Actions
 workflow in `.github/workflows/`:
@@ -290,16 +341,37 @@ As of [issue #13](https://github.com/rydevops/taskmanager/issues/13) (part of
   **GitHub Actions** (a one-time, manual repo-settings change) before the
   workflow can successfully publish the site.
 
+As of [issue #11](https://github.com/rydevops/taskmanager/issues/11) (part
+of [issue #5](https://github.com/rydevops/taskmanager/issues/5)):
+
+- PWA/service-worker support has been added via `vite-plugin-pwa`
+  (`registerType: 'prompt'`), including a web app manifest and placeholder
+  icons. See the new **PWA & Update Notifications** section above for full
+  details.
+- A version-check reload prompt has been implemented
+  (`src/updatePrompt.ts`): on load/refresh, if a new service worker version
+  is available, an in-page banner asks the user whether to reload; the page
+  only reloads if the user accepts.
+- `src/vite-env.d.ts` was added with a
+  `/// <reference types="vite-plugin-pwa/client" />` directive so
+  `tsc --noEmit` (strict mode) recognizes the `virtual:pwa-register` module
+  used by `src/updatePrompt.ts`.
+- `test/updatePrompt.test.ts` was added, mocking `virtual:pwa-register` to
+  cover the banner UI and the reload/dismiss wiring.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass. Export/import and the exit-prompt are still not implemented (see
+  Next Steps).
+
 ## Next Steps (for the next agent)
 
 The following have **not** been implemented yet and are good candidates for
 follow-up issues/PRs:
 
-- Choose and wire up a PWA plugin/service-worker strategy (e.g.
-  `vite-plugin-pwa`).
+- Implement export-to-JSON (`TaskManager-<YYYY-MM-DD>.json`) and import
+  (wipe-and-restore) functionality.
 - Implement a "beforeunload"/exit prompt offering to export a backup.
-- Implement a service-worker based version-check that prompts the user to
-  reload when a new version is available.
+- Replace the placeholder PWA icons in `public/icons/` with real branded
+  icons once design assets are available.
 - Add more unit tests and browser-based tests under `test/` as real
   functionality is implemented.
 - Update this file and `README.md` as each of the above lands.
