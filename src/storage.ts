@@ -11,8 +11,12 @@ import type { Task } from './task';
 
 const STORAGE_KEY = 'taskmanager.tasks';
 
-/** Narrows an unknown value to a `Task`, without using `any`. */
-function isTask(value: unknown): value is Task {
+/**
+ * Narrows an unknown value to a `Task`, without using `any`. Exported so
+ * other modules (e.g. backup import validation) can reuse this type guard
+ * rather than duplicating it.
+ */
+export function isTask(value: unknown): value is Task {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
@@ -25,6 +29,17 @@ function isTask(value: unknown): value is Task {
     typeof candidate['createdAt'] === 'string' &&
     typeof candidate['updatedAt'] === 'string'
   );
+}
+
+/**
+ * Narrows an unknown value to a `Task[]`: must be an array where every
+ * element passes `isTask`. Unlike `loadTasks` (which silently filters out
+ * malformed entries for resilience against partially-corrupt storage), this
+ * is strict/all-or-nothing, which is what backup import validation needs so
+ * that an invalid file is rejected outright rather than partially applied.
+ */
+export function isTaskArray(value: unknown): value is Task[] {
+  return Array.isArray(value) && value.every(isTask);
 }
 
 /**

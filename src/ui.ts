@@ -6,6 +6,7 @@
  */
 import type { Task } from './task';
 import type { TaskStore } from './taskStore';
+import { downloadBackup, importBackupFile } from './backup';
 
 /** Mounts the task manager UI into the given container element. */
 export function renderApp(container: HTMLElement, store: TaskStore): void {
@@ -14,6 +15,9 @@ export function renderApp(container: HTMLElement, store: TaskStore): void {
   const heading = document.createElement('h1');
   heading.textContent = 'Task Manager';
   container.appendChild(heading);
+
+  const backupControls = buildBackupControls(store, () => render());
+  container.appendChild(backupControls);
 
   const form = buildAddTaskForm(() => render());
   container.appendChild(form);
@@ -75,6 +79,70 @@ export function renderApp(container: HTMLElement, store: TaskStore): void {
   }
 
   render();
+}
+
+/**
+ * Builds the export/import backup controls: an "Export" button that
+ * downloads the current task list as a JSON backup, and an "Import" file
+ * picker (accepting `.json`) that restores a previously exported backup,
+ * wiping current data on success. `onImported` re-renders the task list.
+ */
+function buildBackupControls(store: TaskStore, onImported: () => void): HTMLDivElement {
+  const container = document.createElement('div');
+  container.className = 'backup-controls';
+
+  const exportButton = document.createElement('button');
+  exportButton.type = 'button';
+  exportButton.className = 'backup-controls__export';
+  exportButton.textContent = 'Export';
+  exportButton.addEventListener('click', () => {
+    downloadBackup(store.getTasks());
+  });
+
+  const importLabel = document.createElement('label');
+  importLabel.className = 'backup-controls__import-label';
+  importLabel.textContent = 'Import';
+
+  const importInput = document.createElement('input');
+  importInput.type = 'file';
+  importInput.accept = 'application/json,.json';
+  importInput.className = 'backup-controls__import';
+  importInput.setAttribute('aria-label', 'Import backup file');
+
+  const errorMessage = document.createElement('p');
+  errorMessage.className = 'backup-controls__error';
+  errorMessage.hidden = true;
+
+  importInput.addEventListener('change', () => {
+    const file = importInput.files?.[0];
+    importInput.value = '';
+    if (!file) {
+      return;
+    }
+    importBackupFile(store, file)
+      .then((result) => {
+        if (result.success) {
+          errorMessage.hidden = true;
+          errorMessage.textContent = '';
+          onImported();
+        } else {
+          errorMessage.hidden = false;
+          errorMessage.textContent = `Import failed: ${result.error}`;
+        }
+      })
+      .catch(() => {
+        errorMessage.hidden = false;
+        errorMessage.textContent = 'Import failed: could not read file.';
+      });
+  });
+
+  importLabel.appendChild(importInput);
+
+  container.appendChild(exportButton);
+  container.appendChild(importLabel);
+  container.appendChild(errorMessage);
+
+  return container;
 }
 
 function buildTaskItem(task: Task, store: TaskStore, onChanged: () => void): HTMLLIElement {

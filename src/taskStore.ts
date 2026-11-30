@@ -58,6 +58,15 @@ export class TaskStore {
     return this.updateTask(id, { completed: !existing.completed });
   }
 
+  /**
+   * Wipes the current task list and replaces it with `tasks`, persisting the
+   * result. Used by backup import to restore a previously exported dataset.
+   */
+  replaceAll(tasks: readonly Task[]): void {
+    this.tasks = [...tasks];
+    this.persist();
+  }
+
   /** Deletes the task with the given id. Returns `true` if a task was removed. */
   deleteTask(id: string): boolean {
     const originalLength = this.tasks.length;

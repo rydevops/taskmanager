@@ -238,6 +238,44 @@ As of [issue #8](https://github.com/rydevops/taskmanager/issues/8) (part of
   pass. IndexedDB, export/import, the exit-prompt, and the version-check
   prompt are still not implemented (see Next Steps).
 
+As of [issue #9](https://github.com/rydevops/taskmanager/issues/9) (part of
+[issue #5](https://github.com/rydevops/taskmanager/issues/5)):
+
+- Backup export/import has been implemented in `src/backup.ts`:
+  `backupFileName` formats the local date as `TaskManager-<YYYY-MM-DD>.json`
+  (zero-padded), `serializeBackup` pretty-prints a task list as JSON,
+  `downloadBackup` triggers a browser download via a `Blob` +
+  temporary `<a download>` element, `parseBackup`/`importBackup` validate an
+  uploaded backup's raw JSON text and (only on success) wipe and restore the
+  task list via the `TaskStore`, and `importBackupFile` wraps that around
+  reading a `File`'s text content. The pure/data logic (filename, payload,
+  parsing/validation) is kept separate from the DOM download/file-reading
+  side-effects so it is directly unit-testable under jsdom.
+- `storage.ts` now exports `isTask`/`isTaskArray` type guards (previously
+  `isTask` was private) so `backup.ts` reuses the same `Task` shape
+  validation rather than duplicating it; `isTaskArray` is strict/all-or-
+  nothing (unlike `loadTasks`, which filters out bad entries), so an invalid
+  import is rejected outright.
+- `TaskStore` gained a `replaceAll(tasks)` method that wipes the in-memory
+  list and persists the replacement — used by `importBackup` to restore a
+  backup.
+- `src/ui.ts`'s `renderApp` now renders an "Export"/"Import" control row
+  above the add-task form: "Export" downloads the current task list as a
+  backup; "Import" is a `.json` file picker that reads the selected file,
+  validates/imports it, re-renders the task list on success, and shows an
+  inline error message (`.backup-controls__error`, not a native `alert`) on
+  invalid/corrupt files, leaving existing data untouched.
+- Unit tests were added under `test/backup.test.ts` (filename
+  formatting/zero-padding, payload serialization, import validation
+  including rejecting invalid JSON/shape without wiping data, and the
+  download side-effect with `URL.createObjectURL`/anchor-click stubbed) and
+  extended `test/ui.test.ts` with backup-controls wiring tests (export
+  click, successful import + re-render, failed import shows an error and
+  preserves data).
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass. The exit-prompt and version-check prompt are still not implemented
+  (see Next Steps).
+
 As of [issue #13](https://github.com/rydevops/taskmanager/issues/13) (part of
 [issue #5](https://github.com/rydevops/taskmanager/issues/5)):
 
@@ -259,8 +297,6 @@ follow-up issues/PRs:
 
 - Choose and wire up a PWA plugin/service-worker strategy (e.g.
   `vite-plugin-pwa`).
-- Implement export-to-JSON (`TaskManager-<YYYY-MM-DD>.json`) and import
-  (wipe-and-restore) functionality.
 - Implement a "beforeunload"/exit prompt offering to export a backup.
 - Implement a service-worker based version-check that prompts the user to
   reload when a new version is available.

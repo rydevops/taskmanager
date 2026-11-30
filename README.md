@@ -13,23 +13,28 @@ locally in your browser — no server or account required.
 - **Basic task management** — add a task (title + optional description),
   edit its title/description inline, mark it complete/incomplete, and
   delete it.
+- **Backup export** — click "Export" at any time to download your current
+  data as a `TaskManager-<YYYY-MM-DD>.json` file.
+- **Backup import** — click "Import" and pick a previously exported
+  `TaskManager-<YYYY-MM-DD>.json` file to restore it; importing **wipes**
+  current data and replaces it with the contents of the backup. Invalid or
+  corrupt files are rejected (with an on-screen error) and existing data is
+  left untouched.
 
 ## Planned Features
 
-- **Backup export** — export your data at any time as a
-  `TaskManager-<YYYY-MM-DD>.json` file. You'll also be prompted to export a
-  backup when you exit the application.
-- **Backup import** — restore a previous backup by importing a
-  `TaskManager-<YYYY-MM-DD>.json` file. Importing wipes current data and
-  replaces it with the contents of the backup.
+- You'll also be prompted to export a backup when you exit the application.
 - **Update notifications** — whenever the app is opened or refreshed, it
   checks for a new version and asks if you'd like to reload to get it.
 
-> **Status:** Local task storage and a basic task list UI are implemented
-> (add/edit/delete/complete), per
-> [issue #8](https://github.com/rydevops/taskmanager/issues/8). Backup
-> export/import and update notifications are not yet implemented. See
-> [AGENT.md](./AGENT.md) for the current status and planned next steps.
+> **Status:** Local task storage, a basic task list UI
+> (add/edit/delete/complete, per
+> [issue #8](https://github.com/rydevops/taskmanager/issues/8)), and backup
+> export/import (per
+> [issue #9](https://github.com/rydevops/taskmanager/issues/9)) are
+> implemented. The exit prompt and update notifications are not yet
+> implemented. See [AGENT.md](./AGENT.md) for the current status and
+> planned next steps.
 
 ## Project Structure
 
@@ -80,8 +85,16 @@ task in the list below can be:
 - **Deleted** via its "Delete" button.
 
 All tasks are saved to the browser's `localStorage` after every change, so
-they persist across page reloads (but are specific to that browser/device —
-no export/import yet, see Planned Features above).
+they persist across page reloads (but are specific to that browser/device).
+
+Use the backup controls above the form to move data between browsers/devices:
+
+- **Export** — click "Export" to immediately download a
+  `TaskManager-<YYYY-MM-DD>.json` file containing all current tasks.
+- **Import** — click "Import" and choose a `.json` backup file. If the file
+  is valid, your current tasks are replaced with its contents and the list
+  re-renders. If the file is missing, corrupt, or not a valid backup, an
+  error message is shown and your existing data is left untouched.
 
 ## Contributing
 
