@@ -7,6 +7,17 @@
  *
  * Targets the existing DOM structure/classNames built in `src/ui/*.ts`
  * without renaming anything other workstreams depend on.
+ *
+ * Responsive app shell (see
+ * https://github.com/rydevops/taskmanager/issues/29): `src/ui.ts` renders a
+ * `.app-shell` containing a sticky `.app-header` (title + settings) and an
+ * `.app-body` with an `.app-sidebar` (add-task form + search/filter bar)
+ * and an `.app-main` (the task list). On narrow/mobile viewports these
+ * stack into a single column; from a 900px desktop breakpoint up,
+ * `.app-body` switches to a row layout with a fixed-width sticky sidebar
+ * alongside the
+ * scrolling main content, giving the page clear visual separation between
+ * sections instead of one undifferentiated block of white space.
  */
 
 :root {
@@ -31,6 +42,8 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+  --sidebar-width: 300px;
+  --header-height: 4rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -80,16 +93,85 @@ body {
 }
 
 #app {
-  max-width: 840px;
-  margin: 0 auto;
-  padding: 1.5rem 1rem 4rem;
+  min-height: 100vh;
 }
 
 h1 {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  margin: 0 0 1.25rem;
+  margin: 0;
   letter-spacing: -0.01em;
+}
+
+/* ---------- App shell / responsive layout (issue #29) ---------- */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: var(--header-height);
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.app-body {
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.app-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.app-main {
+  min-width: 0;
+}
+
+/* Desktop: header stays full-width above, but the body becomes a sidebar
+   (add-task form + search/filter) alongside the scrolling main task list,
+   instead of everything stacking in one narrow column. */
+@media (min-width: 900px) {
+  .app-header {
+    padding: 0.75rem 2rem;
+  }
+
+  .app-body {
+    flex-direction: row;
+    align-items: flex-start;
+    padding: 1.5rem 2rem 4rem;
+  }
+
+  .app-sidebar {
+    flex: 0 0 var(--sidebar-width);
+    position: sticky;
+    top: calc(var(--header-height) + 1.5rem);
+    max-height: calc(100vh - var(--header-height) - 3rem);
+    overflow-y: auto;
+  }
+
+  .app-main {
+    flex: 1;
+  }
 }
 
 button {
@@ -138,6 +220,156 @@ select {
 textarea {
   resize: vertical;
   width: 100%;
+}
+
+/* ---------- Settings control ---------- */
+
+.app-header__settings {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.settings-control__toggle {
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.settings-control__toggle:hover {
+  border-color: var(--color-accent);
+  background: var(--color-bg);
+}
+
+.settings-control__toggle[aria-expanded='true'] {
+  background: var(--color-accent);
+  color: #fff;
+  border-color: var(--color-accent);
+}
+
+.settings-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 20;
+  width: min(22rem, calc(100vw - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 1rem;
+}
+
+.settings-panel[hidden] {
+  display: none;
+}
+
+.settings-panel h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.settings-panel h3 {
+  margin: 0.5rem 0 0;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+}
+
+.settings-panel__reset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-panel__reset-warning {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-danger);
+}
+
+.settings-panel__reset-reveal {
+  align-self: flex-start;
+  background: transparent;
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger);
+}
+
+.settings-panel__reset-reveal:hover {
+  background: var(--color-danger-bg);
+}
+
+.settings-panel__reset-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-panel__reset-confirm[hidden] {
+  display: none;
+}
+
+.settings-panel__reset-confirm-label {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+.settings-panel__reset-confirm-button {
+  background: var(--color-danger);
+}
+
+.settings-panel__reset-confirm-button:hover:not(:disabled) {
+  background: var(--color-overdue);
+}
+
+.settings-panel__reset-cancel {
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.settings-panel__close {
+  align-self: flex-end;
+  background: transparent;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+}
+
+/* ---------- Search/filter bar ---------- */
+
+.search-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: 1rem;
+}
+
+.search-filter-bar__text {
+  flex: 1 1 100%;
+}
+
+@media (min-width: 900px) {
+  .search-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-filter-bar__text {
+    flex: 1 1 auto;
+  }
 }
 
 /* ---------- Backup controls ---------- */
@@ -450,8 +682,23 @@ textarea {
 /* ---------- Responsive adjustments ---------- */
 
 @media (max-width: 600px) {
-  #app {
+  .app-header {
+    padding: 0.6rem 0.75rem;
+  }
+
+  .app-header__title {
+    font-size: 1.15rem;
+  }
+
+  .app-body {
     padding: 1rem 0.75rem 3rem;
+  }
+
+  .settings-panel {
+    position: fixed;
+    inset: auto 0.75rem auto 0.75rem;
+    top: var(--header-height);
+    width: auto;
   }
 
   .task-item__main {

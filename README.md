@@ -52,6 +52,14 @@ locally in your browser — no server or account required.
   soon, upcoming, no due date). A parent task stays visible if any of its
   sub-tasks match, so you can always find a matching sub-task; "Clear
   filters" resets the bar and restores the full list.
+- **Responsive mobile/desktop layout** — the app renders as a header (title
+  + Settings) with the add-task form, search/filter bar, and task list each
+  shown as clearly separated cards. On narrow/mobile screens these stack
+  into a single simple column; on wider desktop screens (900px and up) the
+  add-task form and search/filter bar move into a sticky sidebar alongside
+  the scrolling task list — see
+  [AGENT.md](./AGENT.md#responsive-app-shell-mobiledesktop-layout) for
+  details.
 
 > **Status:** Local task storage, a basic task list UI
 > (add/edit/delete/complete, per
@@ -65,7 +73,10 @@ locally in your browser — no server or account required.
 > modern visual style with due-date emphasis, and a dedicated Settings page
 > hosting backup export/import plus a destructive "Reset environment"
 > action (all part of
-> [issue #23](https://github.com/rydevops/taskmanager/issues/23)) are all
+> [issue #23](https://github.com/rydevops/taskmanager/issues/23)), and a
+> responsive header/sidebar layout that adapts between mobile and desktop
+> screen sizes (per
+> [issue #29](https://github.com/rydevops/taskmanager/issues/29)) are all
 > implemented. See [AGENT.md](./AGENT.md) for the current status and
 > planned next steps.
 
