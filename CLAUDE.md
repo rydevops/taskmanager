@@ -10,3 +10,5 @@ agents (including Claude) must follow.
 
 This file does not need to be updated unless additional Claude-specific
 references are explicitly requested.
+
+@AGENT.md
