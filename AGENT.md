@@ -255,6 +255,65 @@ Implemented as part of [issue #23](https://github.com/rydevops/taskmanager/issue
 - `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
   pass.
 
+## Responsive App Shell (Mobile/Desktop Layout)
+
+Implemented as part of [issue #29](https://github.com/rydevops/taskmanager/issues/29),
+addressing the lack of visual separation between sections and giving the app
+a device-appropriate layout (a simple stacked layout on mobile, a
+header-plus-sidebar layout on desktop):
+
+- **`src/ui.ts`'s `renderApp`** now builds a semantic layout shell instead of
+  appending every section directly to the root container:
+  - `.app-shell` (a `<div>`) wraps the whole app.
+  - `.app-header` (a `<header>`) holds the `<h1 class="app-header__title">`
+    and the settings control (wrapped in `.app-header__settings`).
+  - `.app-body` (a `<div>`) holds an `.app-sidebar` (an `<aside
+    aria-label="Add task and filters">`, containing the add-task form and
+    the search/filter bar) and an `.app-main` (a `<main>`, containing the
+    `.task-list-container`).
+  - None of the existing component class names (`task-form`,
+    `search-filter-bar`, `settings-control`, `task-list-container`,
+    `task-item`, etc.) changed, so `src/ui/*.ts` and every existing test
+    that queries by class name are unaffected.
+- **`src/style.css`** styles the shell mobile-first: `.app-shell` is a
+  column flexbox, `.app-header` is a sticky top bar, and `.app-body`/
+  `.app-sidebar`/`.app-main` stack as a single column of visually distinct
+  cards (each existing section already has its own card-like background/
+  border/shadow; the previously unstyled `.settings-control`/
+  `.settings-panel` and `.search-filter-bar` gained matching card styling
+  so the page no longer reads as one undifferentiated block of white
+  space). From a `900px` desktop breakpoint up, `.app-body` switches to a
+  row layout: `.app-sidebar` becomes a fixed-width (`--sidebar-width:
+  300px`) sticky column (`position: sticky; top: calc(var(--header-height)
+  + 1.5rem)`) next to a scrolling `.app-main`.
+- **Settings panel positioning:** the settings panel (`.settings-panel`,
+  toggled via the existing `hidden` attribute in `src/ui/settings.ts`) is
+  now visually anchored as a dropdown under the header's "Settings" button
+  via `position: absolute` on desktop, and becomes a `position: fixed`
+  full-width dropdown just below the header on narrow (`max-width: 600px`)
+  viewports so it never gets clipped off-screen.
+  - **Important CSS-specificity gotcha:** giving a toggled element its own
+    `display: flex`/`display: grid` rule (as `.settings-panel` and
+    `.settings-panel__reset-confirm` both do, to lay out their contents)
+    silently defeats the browser's built-in `[hidden] { display: none }`
+    rule, because both rules have equal specificity and the later
+    author-stylesheet rule wins the cascade — the element stays visible
+    even while its `hidden` attribute is set. Any class that both sets its
+    own `display` **and** is toggled via the `hidden` DOM property/attribute
+    needs an explicit `.my-class[hidden] { display: none; }` override (see
+    both of the above classes in `src/style.css` for the pattern). Watch for
+    this any time a new toggled/collapsible section is added.
+- **Testing:** no new automated tests were added for this change (it is
+  pure layout/CSS restructuring with no new behavior to unit test); the
+  existing `test/ui.test.ts` suite (which queries by class name rather than
+  DOM nesting/order) continues to pass unmodified, confirming the
+  restructuring didn't change any component's rendered class names or
+  behavior. Verified manually in a browser at both a narrow (390px) mobile
+  viewport and a wide (1400px) desktop viewport, in both light and dark
+  color schemes.
+- `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and
+  `npm run format:check` all pass.
+
 ## Search and Filter
 
 Implemented as part of [issue #23](https://github.com/rydevops/taskmanager/issues/23)

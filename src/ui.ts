@@ -5,6 +5,15 @@
  * task list, each implemented in `src/ui/*` (split up per
  * [issue #23](https://github.com/rydevops/taskmanager/issues/23) so the
  * various feature slices can be developed independently).
+ *
+ * The top-level layout (see
+ * [issue #29](https://github.com/rydevops/taskmanager/issues/29)) is a
+ * semantic `<header>` + `<aside>`/`<main>` shell (`.app-shell` /
+ * `.app-header` / `.app-body` / `.app-sidebar` / `.app-main`) so the
+ * stylesheet can present it as a single stacked column on narrow/mobile
+ * viewports and as a header-plus-sidebar desktop layout on wider ones,
+ * without changing any of the existing component class names the tests
+ * and other `src/ui/*` modules rely on.
  */
 import type { TaskStore } from './taskStore';
 import {
@@ -22,28 +31,54 @@ export function renderApp(container: HTMLElement, store: TaskStore): void {
 
   let criteria: FilterCriteria = EMPTY_FILTER_CRITERIA;
 
+  const shell = document.createElement('div');
+  shell.className = 'app-shell';
+
+  const header = document.createElement('header');
+  header.className = 'app-header';
+
   const heading = document.createElement('h1');
+  heading.className = 'app-header__title';
   heading.textContent = 'Task Manager';
-  container.appendChild(heading);
+  header.appendChild(heading);
 
   const settingsControl = buildSettingsControl(store, {
     onImported: () => render(),
     onReset: () => render(),
   });
-  container.appendChild(settingsControl);
+  settingsControl.classList.add('app-header__settings');
+  header.appendChild(settingsControl);
+
+  shell.appendChild(header);
+
+  const body = document.createElement('div');
+  body.className = 'app-body';
+
+  const sidebar = document.createElement('aside');
+  sidebar.className = 'app-sidebar';
+  sidebar.setAttribute('aria-label', 'Add task and filters');
 
   const form = buildTaskForm({ store, onCreated: () => render() });
-  container.appendChild(form);
+  sidebar.appendChild(form);
 
   const searchFilterBar = buildSearchFilterBar((nextCriteria) => {
     criteria = nextCriteria;
     render();
   });
-  container.appendChild(searchFilterBar);
+  sidebar.appendChild(searchFilterBar);
+
+  body.appendChild(sidebar);
+
+  const main = document.createElement('main');
+  main.className = 'app-main';
 
   const listContainer = document.createElement('div');
   listContainer.className = 'task-list-container';
-  container.appendChild(listContainer);
+  main.appendChild(listContainer);
+
+  body.appendChild(main);
+  shell.appendChild(body);
+  container.appendChild(shell);
 
   function render(): void {
     listContainer.innerHTML = '';
