@@ -71,6 +71,80 @@ describe('renderApp', () => {
     expect(container.querySelectorAll('.task-item')).toHaveLength(0);
     expect(store.getTasks()).toHaveLength(0);
   });
+
+  it('changing the priority select updates the task priority', () => {
+    store.addTask({ title: 'Prioritize me' });
+    renderApp(container, store);
+
+    const select = container.querySelector<HTMLSelectElement>(
+      '.task-item .task-priority-select',
+    );
+    expect(select).not.toBeNull();
+    select!.value = 'high';
+    select!.dispatchEvent(new Event('change'));
+
+    expect(store.getTasks()[0]?.priority).toBe('high');
+  });
+
+  it('setting the due date input updates the task due date', () => {
+    store.addTask({ title: 'Has a due date' });
+    renderApp(container, store);
+
+    const dueInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label^="Due date for"]',
+    );
+    expect(dueInput).not.toBeNull();
+    dueInput!.value = '2030-05-01';
+    dueInput!.dispatchEvent(new Event('change'));
+
+    expect(store.getTasks()[0]?.dueDate).toBe('2030-05-01');
+  });
+
+  it('adding a reference via the reference form attaches it to the task', () => {
+    store.addTask({ title: 'Needs a reference' });
+    renderApp(container, store);
+
+    const labelInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="New reference label"]',
+    );
+    const urlInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="New reference URL"]',
+    );
+    const referenceForm = container.querySelector<HTMLFormElement>('.task-item__reference-form');
+    expect(labelInput && urlInput && referenceForm).toBeTruthy();
+
+    labelInput!.value = 'Spec doc';
+    urlInput!.value = 'https://example.com/spec';
+    referenceForm!.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    const references = store.getTasks()[0]?.references ?? [];
+    expect(references).toHaveLength(1);
+    expect(references[0]).toMatchObject({ label: 'Spec doc', url: 'https://example.com/spec' });
+    expect(container.querySelector('.task-item__reference-list a')?.textContent).toBe('Spec doc');
+  });
+
+  it('adding a sub-task via "Add sub-task" nests it under the parent task', () => {
+    const parent = store.addTask({ title: 'Parent task' });
+    renderApp(container, store);
+
+    const toggle = container.querySelector<HTMLButtonElement>('.task-item__add-subtask-toggle');
+    expect(toggle).not.toBeNull();
+    toggle!.click();
+
+    const subtaskTitleInputs = container.querySelectorAll<HTMLInputElement>(
+      'input[aria-label="Task title"]',
+    );
+    // Index 0 is the top-level add-task form; index 1 is the revealed sub-task form.
+    const subtaskTitleInput = subtaskTitleInputs[1];
+    if (!subtaskTitleInput) {
+      throw new Error('Sub-task title input not found');
+    }
+    subtaskTitleInput.value = 'Child task';
+    subtaskTitleInput.closest('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    expect(store.getChildren(parent.id)).toHaveLength(1);
+    expect(container.querySelectorAll('.task-list--nested .task-item')).toHaveLength(1);
+  });
 });
 
 describe('renderApp backup controls', () => {

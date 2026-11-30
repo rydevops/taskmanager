@@ -28,20 +28,65 @@ export class TaskStore {
     return [...this.tasks].reverse().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  /** Creates and persists a new task, returning it. */
+  /**
+   * Returns the top-level (non-sub-task) tasks, most recently created first.
+   */
+  getRootTasks(): readonly Task[] {
+    return this.getTasks().filter((task) => task.parentId === null);
+  }
+
+  /** Returns the direct sub-tasks of the task with the given id, most recently created first. */
+  getChildren(parentId: string): readonly Task[] {
+    return this.getTasks().filter((task) => task.parentId === parentId);
+  }
+
+  /** Returns `true` if `descendantId` is `ancestorId` itself or a (possibly indirect) sub-task of it. */
+  private isSameOrDescendant(ancestorId: string, descendantId: string): boolean {
+    let current: Task | undefined = this.tasks.find((task) => task.id === descendantId);
+    while (current !== undefined) {
+      if (current.id === ancestorId) {
+        return true;
+      }
+      const parentId: string | null = current.parentId;
+      current = parentId === null ? undefined : this.tasks.find((task) => task.id === parentId);
+    }
+    return false;
+  }
+
+  /**
+   * Creates and persists a new task, returning it. If `input.parentId` is
+   * set, the new task is created as a sub-task of that task; an `Error` is
+   * thrown if no task with that id exists.
+   */
   addTask(input: NewTaskInput): Task {
+    if (input.parentId != null && !this.tasks.some((task) => task.id === input.parentId)) {
+      throw new Error(`Parent task "${input.parentId}" not found.`);
+    }
     const task = createTask(input);
     this.tasks.push(task);
     this.persist();
     return task;
   }
 
-  /** Updates and persists an existing task by id. Returns the updated task, or `undefined` if not found. */
+  /**
+   * Updates and persists an existing task by id. Returns the updated task,
+   * or `undefined` if not found. Throws an `Error` if `update.parentId`
+   * would reparent the task to itself or to one of its own descendants
+   * (which would create a cycle), or to a non-existent task.
+   */
   updateTask(id: string, update: TaskUpdateInput): Task | undefined {
     const index = this.tasks.findIndex((task) => task.id === id);
     const existing = this.tasks[index];
     if (index === -1 || existing === undefined) {
       return undefined;
+    }
+    if (update.parentId != null) {
+      if (!this.tasks.some((task) => task.id === update.parentId)) {
+        throw new Error(`Parent task "${update.parentId}" not found.`);
+      }
+      if (this.isSameOrDescendant(id, update.parentId)) {
+        throw new Error('Cannot set a task\u2019s parent to itself or one of its own sub-tasks.');
+      }
     }
     const updated = applyTaskUpdate(existing, update);
     this.tasks[index] = updated;
@@ -67,10 +112,26 @@ export class TaskStore {
     this.persist();
   }
 
-  /** Deletes the task with the given id. Returns `true` if a task was removed. */
+  /**
+   * Deletes the task with the given id, along with all of its (possibly
+   * nested) sub-tasks. Returns `true` if a task was removed.
+   */
   deleteTask(id: string): boolean {
+    const idsToDelete = new Set<string>([id]);
+    // Repeatedly sweep for children of ids already marked for deletion,
+    // since sub-tasks may be nested more than one level deep.
+    let added = true;
+    while (added) {
+      added = false;
+      for (const task of this.tasks) {
+        if (task.parentId !== null && idsToDelete.has(task.parentId) && !idsToDelete.has(task.id)) {
+          idsToDelete.add(task.id);
+          added = true;
+        }
+      }
+    }
     const originalLength = this.tasks.length;
-    this.tasks = this.tasks.filter((task) => task.id !== id);
+    this.tasks = this.tasks.filter((task) => !idsToDelete.has(task.id));
     const removed = this.tasks.length !== originalLength;
     if (removed) {
       this.persist();

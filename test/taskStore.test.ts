@@ -97,4 +97,49 @@ describe('TaskStore', () => {
     expect(removed).toBe(false);
     expect(store.getTasks()).toHaveLength(1);
   });
+
+  it('addTask creates a sub-task when parentId refers to an existing task', () => {
+    const store = new TaskStore();
+    const parent = store.addTask({ title: 'Parent' });
+
+    const child = store.addTask({ title: 'Child', parentId: parent.id });
+
+    expect(child.parentId).toBe(parent.id);
+    expect(store.getChildren(parent.id).map((t) => t.id)).toEqual([child.id]);
+    expect(store.getRootTasks().map((t) => t.id)).toEqual([parent.id]);
+  });
+
+  it('addTask throws when parentId does not refer to an existing task', () => {
+    const store = new TaskStore();
+
+    expect(() => store.addTask({ title: 'Orphan', parentId: 'missing' })).toThrow(/not found/i);
+  });
+
+  it('updateTask throws when reparenting would create a cycle', () => {
+    const store = new TaskStore();
+    const parent = store.addTask({ title: 'Parent' });
+    const child = store.addTask({ title: 'Child', parentId: parent.id });
+
+    expect(() => store.updateTask(parent.id, { parentId: child.id })).toThrow(/cannot set/i);
+    expect(() => store.updateTask(child.id, { parentId: child.id })).toThrow(/cannot set/i);
+  });
+
+  it('updateTask throws when reparenting to a non-existent task', () => {
+    const store = new TaskStore();
+    const task = store.addTask({ title: 'Task' });
+
+    expect(() => store.updateTask(task.id, { parentId: 'missing' })).toThrow(/not found/i);
+  });
+
+  it('deleteTask cascades to remove nested sub-tasks', () => {
+    const store = new TaskStore();
+    const parent = store.addTask({ title: 'Parent' });
+    const child = store.addTask({ title: 'Child', parentId: parent.id });
+    store.addTask({ title: 'Grandchild', parentId: child.id });
+
+    const removed = store.deleteTask(parent.id);
+
+    expect(removed).toBe(true);
+    expect(store.getTasks()).toEqual([]);
+  });
 });
