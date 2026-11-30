@@ -13,13 +13,23 @@ locally in your browser — no server or account required.
 - **Basic task management** — add a task (title + optional description),
   edit its title/description inline, mark it complete/incomplete, and
   delete it.
-- **Backup export** — click "Export" at any time to download your current
-  data as a `TaskManager-<YYYY-MM-DD>.json` file.
-- **Backup import** — click "Import" and pick a previously exported
-  `TaskManager-<YYYY-MM-DD>.json` file to restore it; importing **wipes**
-  current data and replaces it with the contents of the backup. Invalid or
-  corrupt files are rejected (with an on-screen error) and existing data is
-  left untouched.
+- **Markdown titles/descriptions** — task titles and descriptions support a
+  small set of Markdown syntax (headings, bold/italic, inline code, fenced
+  code blocks, links, and lists). Each task defaults to a rendered
+  (read-only) view; clicking (or pressing Enter/Space on) the rendered text
+  switches it to a plain-text editor showing the raw Markdown source, and
+  committing the edit (blur, or Enter for the title) switches back to the
+  rendered view and saves the change.
+- **Backup export** — open "Settings" and click "Export" at any time to
+  download your current data as a `TaskManager-<YYYY-MM-DD>.json` file.
+- **Backup import** — open "Settings", click "Import", and pick a
+  previously exported `TaskManager-<YYYY-MM-DD>.json` file to restore it;
+  importing **wipes** current data and replaces it with the contents of the
+  backup. Invalid or corrupt files are rejected (with an on-screen error)
+  and existing data is left untouched.
+- **Settings page** — a "Settings" button opens a panel containing the
+  backup export/import controls plus a destructive "Reset environment"
+  action that permanently deletes all stored tasks (see below).
 - **Installable PWA with update notifications** — the app registers a
   service worker (via `vite-plugin-pwa`) and can be installed to your
   device/desktop. Whenever a new version is deployed, the next time you
@@ -31,6 +41,17 @@ locally in your browser — no server or account required.
   up-to-date backup on disk. Browsers don't allow a custom "export before
   you go?" dialog on exit, so this happens silently instead of via a prompt
   you'd need to respond to — see [AGENT.md](./AGENT.md#exit-prompt) for why.
+- **Modern styling & due-date emphasis** — the app ships with a cohesive
+  light/dark theme (`src/style.css`), and tasks due within 3 days are
+  highlighted with a warm accent, with overdue (incomplete) tasks
+  highlighted even more strongly — see
+  [AGENT.md](./AGENT.md#styling--due-date-emphasis) for details.
+- **Search and filter** — a search/filter bar above the task list lets you
+  search by title/description text (live, as you type) and filter by
+  priority, status (active/completed), and due-date urgency (overdue, due
+  soon, upcoming, no due date). A parent task stays visible if any of its
+  sub-tasks match, so you can always find a matching sub-task; "Clear
+  filters" resets the bar and restores the full list.
 
 > **Status:** Local task storage, a basic task list UI
 > (add/edit/delete/complete, per
@@ -40,7 +61,11 @@ locally in your browser — no server or account required.
 > PWA/service worker support with an update-notification prompt (per
 > [issue #11](https://github.com/rydevops/taskmanager/issues/11)), and an
 > automatic exit backup (per
-> [issue #10](https://github.com/rydevops/taskmanager/issues/10)) are all
+> [issue #10](https://github.com/rydevops/taskmanager/issues/10)), and a
+> modern visual style with due-date emphasis, and a dedicated Settings page
+> hosting backup export/import plus a destructive "Reset environment"
+> action (all part of
+> [issue #23](https://github.com/rydevops/taskmanager/issues/23)) are all
 > implemented. See [AGENT.md](./AGENT.md) for the current status and
 > planned next steps.
 
@@ -90,14 +115,17 @@ form at the top to add a task (title required, description optional). Each
 task in the list below can be:
 
 - **Marked complete/incomplete** via its checkbox.
-- **Edited** by changing its title or description text and leaving the
-  field (`change`/blur).
+- **Edited** by clicking its rendered title/description (or pressing
+  Enter/Space when focused) to reveal a plain-text editor with the raw
+  Markdown source, typing the change, then leaving the field (blur, or
+  Enter for the title) to save it and switch back to the rendered view.
 - **Deleted** via its "Delete" button.
 
 All tasks are saved to the browser's `localStorage` after every change, so
 they persist across page reloads (but are specific to that browser/device).
 
-Use the backup controls above the form to move data between browsers/devices:
+Use the backup controls in the **Settings** panel (click the "Settings"
+button near the top of the page) to move data between browsers/devices:
 
 - **Export** — click "Export" to immediately download a
   `TaskManager-<YYYY-MM-DD>.json` file containing all current tasks.
@@ -110,6 +138,43 @@ You don't need to remember to export before leaving: as long as you have at
 least one task, closing the tab, refreshing, or navigating away
 automatically downloads a fresh `TaskManager-<YYYY-MM-DD>.json` backup in
 the background — no confirmation dialog to dismiss.
+
+### Search and filter
+
+Use the search/filter bar between the add-task form and the task list to
+narrow down what's shown:
+
+- **Search** — type in the text box to match tasks whose title or
+  description contains your search term (case-insensitive, substring
+  match); results update as you type.
+- **Priority / Status / Due date** — use the dropdowns to filter to a
+  specific priority, active-only or completed-only tasks, or a due-date
+  urgency bucket (overdue, due soon, upcoming, or no due date).
+- All active criteria must match simultaneously (e.g. a priority filter and
+  a search term combine).
+- Sub-tasks are filtered the same way, and a parent task is kept visible
+  whenever one of its (possibly nested) sub-tasks matches, so filtering
+  never hides a matching sub-task inside a collapsed-looking parent.
+- **Clear filters** resets the bar and restores the full, unfiltered list.
+- If no task matches the current search/filters, a "No tasks match your
+  search/filters" message is shown in place of the list.
+
+### Resetting your environment
+
+The Settings panel also has a **"Reset environment"** action that
+permanently deletes every task stored on this device — it is the
+equivalent of wiping the entire local "database". Because this is
+irreversible, it requires two deliberate steps before anything is deleted:
+
+1. Click "Reset environment…" to reveal the confirmation step and a clear
+   warning that the action cannot be undone.
+2. Type `DELETE` into the confirmation field to enable the "Permanently
+   delete all tasks" button, then click it.
+
+Only after typing the exact confirmation phrase and clicking the button are
+all tasks removed from both the in-memory task list and `localStorage`; the
+task list immediately reflects the now-empty state and the Settings panel
+closes. Export a backup first if you might want this data again later.
 
 ### PWA & update notifications
 
@@ -126,6 +191,17 @@ load or refresh), a small banner appears asking whether you'd like to
 reload to get it. Choosing "Reload" activates the new version and reloads
 the page; choosing "Dismiss" keeps you on the current version until your
 next full reload.
+
+### Markdown rendering
+
+Task titles and descriptions accept Markdown. The conversion to HTML is done
+by a small, purpose-built renderer in `src/markdown.ts` (no external
+dependency): it supports `#`-`######` headings, `**bold**`/`__bold__`,
+`*italic*`/`_italic_`, `` `inline code` ``, fenced ``` code blocks ```,
+`[label](url)` links (restricted to `http(s)`/`mailto` URLs), and
+bulleted/numbered lists. All other text is HTML-escaped, so pasting raw HTML
+or script tags into a title/description is always rendered as inert text,
+never executed.
 
 ## Contributing
 

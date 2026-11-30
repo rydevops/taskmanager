@@ -10,7 +10,7 @@
  * download/navigation behavior that jsdom does not implement.
  */
 import type { Task } from './task';
-import { isTaskArray } from './storage';
+import { isTaskArray, normalizeTask } from './storage';
 import type { TaskStore } from './taskStore';
 
 /** Zero-pads a number to at least two digits, e.g. `3` -> `'03'`. */
@@ -54,7 +54,7 @@ export function parseBackup(raw: string): ImportResult {
   if (!isTaskArray(parsed)) {
     return { success: false, error: 'File does not contain a valid task list.' };
   }
-  return { success: true, tasks: parsed };
+  return { success: true, tasks: parsed.map(normalizeTask) };
 }
 
 /**
