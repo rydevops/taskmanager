@@ -22,6 +22,20 @@ export interface TaskReference {
   url: string;
 }
 
+/**
+ * A single free-form note attached to a task, distinct from the task's
+ * single `description` field (see [issue #33](https://github.com/rydevops/taskmanager/issues/33)).
+ * Notes form an ordered, timestamped running log: **append-only by design**
+ * (no edit/delete) - see `TaskStore.addNote`'s doc comment for the rationale.
+ * `text` is therefore `readonly` too, since a note's content never changes
+ * once created.
+ */
+export interface TaskNote {
+  readonly id: string;
+  readonly text: string;
+  readonly createdAt: string;
+}
+
 export interface Task {
   readonly id: string;
   title: string;
@@ -37,6 +51,14 @@ export interface Task {
   /** Id of the parent task, or `null` if this is a top-level task. */
   parentId: string | null;
   references: TaskReference[];
+  /**
+   * Ordered, append-only log of free-form notes (oldest first). New tasks
+   * always start with an empty list; notes are added one at a time via
+   * `TaskStore.addNote` rather than through `applyTaskUpdate`/`updateTask`,
+   * so the data model itself does not offer a way to edit or remove an
+   * existing note (see `TaskNote`'s doc comment).
+   */
+  notes: TaskNote[];
 }
 
 /**
@@ -94,6 +116,15 @@ export function createTaskReference(label: string, url: string): TaskReference {
   return { id: generateId(), label: trimmedLabel, url: trimmedUrl };
 }
 
+/** Creates a new `TaskNote` with a generated id and created timestamp from free-form text. */
+export function createTaskNote(text: string): TaskNote {
+  const trimmedText = text.trim();
+  if (trimmedText.length === 0) {
+    throw new Error('Note text must not be empty.');
+  }
+  return { id: generateId(), text: trimmedText, createdAt: new Date().toISOString() };
+}
+
 /** Creates a new task with a generated id and created/updated timestamps. */
 export function createTask(input: NewTaskInput): Task {
   const now = new Date().toISOString();
@@ -113,6 +144,10 @@ export function createTask(input: NewTaskInput): Task {
     reminderDate: input.reminderDate ?? null,
     parentId: input.parentId ?? null,
     references: input.references ? [...input.references] : [],
+    // Notes are append-only and added one at a time via `TaskStore.addNote`
+    // after creation (see `TaskNote`'s doc comment), so new tasks always
+    // start with an empty list rather than accepting one in `NewTaskInput`.
+    notes: [],
   };
 }
 

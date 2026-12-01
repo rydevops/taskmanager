@@ -112,6 +112,56 @@ describe('buildTaskItem', () => {
     expect(descriptionRendered?.getAttribute('tabindex')).toBe('0');
     expect(descriptionRendered?.getAttribute('aria-label')).toMatch(/description/i);
   });
+
+  describe('notes', () => {
+    it('renders no note entries when the task has none', () => {
+      const task = store.addTask({ title: 'No notes yet' });
+      const item = render(task);
+
+      expect(item.querySelectorAll('.task-item__note')).toHaveLength(0);
+    });
+
+    it('renders existing notes with their text', () => {
+      const task = store.addTask({ title: 'Has notes' });
+      store.addNote(task.id, 'First note');
+      store.addNote(task.id, 'Second note');
+      const updated = store.getTasks().find((t) => t.id === task.id)!;
+
+      const item = render(updated);
+
+      const noteTexts = Array.from(item.querySelectorAll('.task-item__note-text')).map(
+        (el) => el.textContent,
+      );
+      expect(noteTexts).toEqual(['First note', 'Second note']);
+    });
+
+    it('submitting the add-note form appends a note and re-renders via onChanged', () => {
+      const task = store.addTask({ title: 'Add a note to me' });
+      const item = buildTaskItem(task, store, () => {});
+
+      const textarea = item.querySelector<HTMLTextAreaElement>('.task-item__note-form textarea')!;
+      const form = item.querySelector<HTMLFormElement>('.task-item__note-form')!;
+      textarea.value = 'Called the vendor, waiting on a quote.';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      const stored = store.getTasks().find((t) => t.id === task.id);
+      expect(stored?.notes).toHaveLength(1);
+      expect(stored?.notes[0]?.text).toBe('Called the vendor, waiting on a quote.');
+      expect(textarea.value).toBe('');
+    });
+
+    it('ignores submitting the add-note form with empty/whitespace-only text', () => {
+      const task = store.addTask({ title: 'No empty notes' });
+      const item = buildTaskItem(task, store, () => {});
+
+      const textarea = item.querySelector<HTMLTextAreaElement>('.task-item__note-form textarea')!;
+      const form = item.querySelector<HTMLFormElement>('.task-item__note-form')!;
+      textarea.value = '   ';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+      expect(store.getTasks().find((t) => t.id === task.id)?.notes).toEqual([]);
+    });
+  });
 });
 
 describe('buildTaskItem expand/collapse (issue #35)', () => {

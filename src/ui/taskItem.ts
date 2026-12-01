@@ -1,7 +1,7 @@
 /**
  * Builds a single task's list item, including its priority/date fields,
- * references editor, sub-task list, and an "Add sub-task" control. Split
- * out of `ui.ts` (see [issue #23](https://github.com/rydevops/taskmanager/issues/23)).
+ * references editor, notes log, sub-task list, and an "Add sub-task"
+ * control. Split out of `ui.ts` (see [issue #23](https://github.com/rydevops/taskmanager/issues/23)).
  */
 import { renderMarkdown } from '../markdown';
 import { createTaskReference, type Task, type TaskPriority } from '../task';
@@ -193,12 +193,14 @@ export function buildTaskItem(
 
   const datesRow = buildDatesRow(task, store, onChanged);
   const referencesSection = buildReferencesSection(task, store, onChanged);
+  const notesSection = buildNotesSection(task, store, onChanged);
   const subtasksSection = buildSubtasksSection(task, store, onChanged, visibleIds, expandedIds);
 
   item.appendChild(mainRow);
   item.appendChild(descriptionField);
   item.appendChild(datesRow);
   item.appendChild(referencesSection);
+  item.appendChild(notesSection);
   item.appendChild(subtasksSection);
 
   // Collapsed by default (see issue #35): only the toggle, completed
@@ -220,6 +222,7 @@ export function buildTaskItem(
     descriptionField.hidden = !expanded;
     datesRow.hidden = !expanded;
     referencesSection.hidden = !expanded;
+    notesSection.hidden = !expanded;
     subtasksSection.hidden = !expanded;
   }
 
@@ -353,6 +356,79 @@ function buildReferencesSection(
     }
     const reference = createTaskReference(labelInput.value, urlInput.value);
     store.updateTask(task.id, { references: [...task.references, reference] });
+    onChanged();
+  });
+
+  section.appendChild(list);
+  section.appendChild(addForm);
+  return section;
+}
+
+/**
+ * Formats a note's ISO `createdAt` timestamp as a readable local
+ * date/time (e.g. `2026-01-05 14:32`) for display next to its text.
+ */
+function formatNoteTimestamp(createdAt: string): string {
+  const date = new Date(createdAt);
+  const datePart = date.toISOString().slice(0, 10);
+  const timePart = `${date.getHours().toString().padStart(2, '0')}:${date
+    .getMinutes()
+    .toString()
+    .padStart(2, '0')}`;
+  return `${datePart} ${timePart}`;
+}
+
+/**
+ * Builds the notes section: an ordered (oldest-first), append-only log of
+ * free-form notes plus a form to add a new one. See `TaskStore.addNote`'s
+ * doc comment for why notes have no edit/delete controls, unlike
+ * `references` above.
+ */
+function buildNotesSection(task: Task, store: TaskStore, onChanged: () => void): HTMLDivElement {
+  const section = document.createElement('div');
+  section.className = 'task-item__notes';
+
+  const list = document.createElement('ul');
+  list.className = 'task-item__note-list';
+  for (const note of task.notes) {
+    const entry = document.createElement('li');
+    entry.className = 'task-item__note';
+
+    const timestamp = document.createElement('span');
+    timestamp.className = 'task-item__note-timestamp';
+    timestamp.textContent = formatNoteTimestamp(note.createdAt);
+
+    const text = document.createElement('span');
+    text.className = 'task-item__note-text';
+    text.textContent = note.text;
+
+    entry.appendChild(timestamp);
+    entry.appendChild(text);
+    list.appendChild(entry);
+  }
+
+  const addForm = document.createElement('form');
+  addForm.className = 'task-item__note-form';
+
+  const textInput = document.createElement('textarea');
+  textInput.rows = 1;
+  textInput.placeholder = 'Add a note\u2026';
+  textInput.setAttribute('aria-label', `New note for "${task.title}"`);
+
+  const addButton = document.createElement('button');
+  addButton.type = 'submit';
+  addButton.textContent = 'Add note';
+
+  addForm.appendChild(textInput);
+  addForm.appendChild(addButton);
+
+  addForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (textInput.value.trim().length === 0) {
+      return;
+    }
+    store.addNote(task.id, textInput.value);
+    textInput.value = '';
     onChanged();
   });
 

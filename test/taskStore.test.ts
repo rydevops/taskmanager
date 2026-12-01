@@ -142,4 +142,40 @@ describe('TaskStore', () => {
     expect(removed).toBe(true);
     expect(store.getTasks()).toEqual([]);
   });
+
+  it('addNote appends a timestamped note and persists it', () => {
+    const store = new TaskStore();
+    const task = store.addTask({ title: 'Has notes' });
+
+    const updated = store.addNote(task.id, 'Called the vendor, waiting on a quote.');
+
+    expect(updated?.notes).toHaveLength(1);
+    expect(updated?.notes[0]?.text).toBe('Called the vendor, waiting on a quote.');
+    expect(updated?.notes[0]?.id).toBeTruthy();
+    expect(() => new Date(updated!.notes[0]!.createdAt).toISOString()).not.toThrow();
+    expect(loadTasks().find((t) => t.id === task.id)?.notes).toEqual(updated?.notes);
+  });
+
+  it('addNote appends subsequent notes in order (oldest first)', () => {
+    const store = new TaskStore();
+    const task = store.addTask({ title: 'Has notes' });
+
+    store.addNote(task.id, 'First note');
+    const updated = store.addNote(task.id, 'Second note');
+
+    expect(updated?.notes.map((n) => n.text)).toEqual(['First note', 'Second note']);
+  });
+
+  it('addNote returns undefined for an unknown id', () => {
+    const store = new TaskStore();
+
+    expect(store.addNote('missing-id', 'Some text')).toBeUndefined();
+  });
+
+  it('addNote throws when the text is empty or whitespace-only', () => {
+    const store = new TaskStore();
+    const task = store.addTask({ title: 'Has notes' });
+
+    expect(() => store.addNote(task.id, '   ')).toThrow(/text must not be empty/i);
+  });
 });
