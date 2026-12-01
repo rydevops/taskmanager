@@ -18,7 +18,7 @@
 import type { TaskStore } from './taskStore';
 import {
   buildSearchFilterBar,
-  EMPTY_FILTER_CRITERIA,
+  DEFAULT_FILTER_CRITERIA,
   type FilterCriteria,
 } from './ui/searchFilter';
 import { buildSettingsControl } from './ui/settings';
@@ -29,7 +29,7 @@ import { buildTaskList } from './ui/taskList';
 export function renderApp(container: HTMLElement, store: TaskStore): void {
   container.innerHTML = '';
 
-  let criteria: FilterCriteria = EMPTY_FILTER_CRITERIA;
+  let criteria: FilterCriteria = DEFAULT_FILTER_CRITERIA;
   // Expand/collapse state (see issue #35): transient UI state only, not
   // persisted to the task store/localStorage - every task defaults to
   // collapsed on each page load. Held in a `Set` that outlives individual

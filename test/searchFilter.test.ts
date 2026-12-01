@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTask } from '../src/task';
 import { TaskStore } from '../src/taskStore';
 import {
+  DEFAULT_FILTER_CRITERIA,
   EMPTY_FILTER_CRITERIA,
   getVisibleTaskIds,
   isFilterEmpty,
@@ -89,6 +90,7 @@ describe('taskMatchesFilter', () => {
       priority: 'high',
       status: 'active',
       dueDate: 'overdue',
+      hideCompleted: false,
     };
     expect(taskMatchesFilter(task, matchingCriteria, NOW)).toBe(true);
 
@@ -98,6 +100,28 @@ describe('taskMatchesFilter', () => {
     expect(taskMatchesFilter(task, { ...matchingCriteria, status: 'completed' }, NOW)).toBe(false);
     expect(taskMatchesFilter(task, { ...matchingCriteria, dueDate: 'upcoming' }, NOW)).toBe(false);
   });
+
+  it('hides completed tasks when hideCompleted is true', () => {
+    const completed = { ...createTask({ title: 'Completed task' }), completed: true };
+    const active = createTask({ title: 'Active task' });
+    expect(
+      taskMatchesFilter(completed, { ...EMPTY_FILTER_CRITERIA, hideCompleted: true }, NOW),
+    ).toBe(false);
+    expect(
+      taskMatchesFilter(active, { ...EMPTY_FILTER_CRITERIA, hideCompleted: true }, NOW),
+    ).toBe(true);
+  });
+
+  it('shows completed tasks when hideCompleted is true but status is explicitly "completed"', () => {
+    const completed = { ...createTask({ title: 'Completed task' }), completed: true };
+    expect(
+      taskMatchesFilter(
+        completed,
+        { ...EMPTY_FILTER_CRITERIA, hideCompleted: true, status: 'completed' },
+        NOW,
+      ),
+    ).toBe(true);
+  });
 });
 
 describe('isFilterEmpty', () => {
@@ -106,6 +130,13 @@ describe('isFilterEmpty', () => {
     expect(isFilterEmpty({ ...EMPTY_FILTER_CRITERIA, text: '  ' })).toBe(true);
     expect(isFilterEmpty({ ...EMPTY_FILTER_CRITERIA, text: 'x' })).toBe(false);
     expect(isFilterEmpty({ ...EMPTY_FILTER_CRITERIA, priority: 'high' })).toBe(false);
+    expect(isFilterEmpty({ ...EMPTY_FILTER_CRITERIA, hideCompleted: true })).toBe(false);
+  });
+});
+
+describe('DEFAULT_FILTER_CRITERIA', () => {
+  it('matches EMPTY_FILTER_CRITERIA except hideCompleted defaults to true', () => {
+    expect(DEFAULT_FILTER_CRITERIA).toEqual({ ...EMPTY_FILTER_CRITERIA, hideCompleted: true });
   });
 });
 

@@ -59,6 +59,11 @@ locally in your browser — no server or account required.
   soon, upcoming, no due date). A parent task stays visible if any of its
   sub-tasks match, so you can always find a matching sub-task; "Clear
   filters" resets the bar and restores the full list.
+- **Hide completed tasks by default** — the search/filter bar includes a
+  "Hide completed tasks" checkbox, checked by default, so completed tasks
+  stay out of the way until you want to see them. Unchecking it (or
+  explicitly picking the "Completed" status filter) shows them again;
+  "Clear filters" re-checks it along with resetting the other filters.
 - **Responsive mobile/desktop layout** — the app renders as a header (title
   + Settings) with the add-task form, search/filter bar, and task list each
   shown as clearly separated cards. On narrow/mobile screens these stack

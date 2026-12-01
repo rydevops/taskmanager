@@ -398,6 +398,19 @@ textarea {
   flex: 1 1 100%;
 }
 
+.search-filter-bar__hide-completed {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.search-filter-bar__hide-completed-input {
+  cursor: pointer;
+}
+
 @media (min-width: 900px) {
   .search-filter-bar {
     flex-direction: column;
