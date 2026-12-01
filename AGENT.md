@@ -341,15 +341,21 @@ branch):
 - **New module `src/ui/searchFilter.ts`:** keeps the filter-matching logic
   pure/DOM-free so it is directly unit-testable, per the pattern already
   used by `src/dueStatus.ts` and `src/backup.ts`:
-  - `FilterCriteria` is `{ text, priority, status, dueDate }`: `text` is a
-    free-text search string; `priority` is a `TaskPriority | 'any'`;
-    `status` is `'any' | 'active' | 'completed'`; `dueDate` is a
-    `DueStatus | 'any'` (reusing `DueStatus` from `src/dueStatus.ts` rather
-    than reimplementing due-date bucket classification).
+  - `FilterCriteria` is `{ text, priority, status, dueDate, hideCompleted }`:
+    `text` is a free-text search string; `priority` is a
+    `TaskPriority | 'any'`; `status` is `'any' | 'active' | 'completed'`;
+    `dueDate` is a `DueStatus | 'any'` (reusing `DueStatus` from
+    `src/dueStatus.ts` rather than reimplementing due-date bucket
+    classification); `hideCompleted` is a boolean (see
+    [issue #41](https://github.com/rydevops/taskmanager/issues/41)) that
+    hides completed tasks unless `status` is explicitly `'completed'`.
   - `taskMatchesFilter(task, criteria, now?)` is the pure predicate: a task
     must satisfy **every** active (non-`'any'`/non-empty) criterion
     simultaneously. Text matching is a case-insensitive substring match
-    against `${title} ${description}`.
+    against `${title} ${description}`. `hideCompleted` is checked last and
+    is overridden by an explicit `status: 'completed'` filter, so switching
+    the status dropdown to "Completed" always works regardless of the
+    checkbox.
   - `getVisibleTaskIds(store, criteria, now?)` computes tree-aware
     visibility across the whole (flat, parent-linked) task list: a task id
     is included if the task itself matches `taskMatchesFilter`, **or** if
@@ -359,14 +365,22 @@ branch):
     every ancestor up to the root visible, while a non-matching sibling
     with no matching descendants of its own is still excluded — even when
     its own parent happens to match.
+  - `EMPTY_FILTER_CRITERIA` matches every task (`hideCompleted: false`);
+    `DEFAULT_FILTER_CRITERIA` is identical except `hideCompleted: true` —
+    this is the criteria the app actually starts with, per issue #41's
+    "on by default" requirement.
   - `buildSearchFilterBar(onChange)` builds the DOM search/filter bar: a
     `<input type="search">` (fires `onChange` on every `input` event, i.e.
     live as the user types, not just on blur/`change`), three `<select>`s
-    (priority/status/due-date, each firing `onChange` on `change`), and a
-    "Clear filters" button that resets every control back to
-    `EMPTY_FILTER_CRITERIA` and fires `onChange` once.
+    (priority/status/due-date, each firing `onChange` on `change`), a
+    "Hide completed tasks" `<label><input type="checkbox">...</label>`
+    (`.search-filter-bar__hide-completed-input`, checked by default, firing
+    `onChange` on `change`), and a "Clear filters" button that resets every
+    control back to its default (text/`select`s to `EMPTY_FILTER_CRITERIA`'s
+    values, the checkbox back to **checked**) and fires `onChange` once.
 - **Wiring:** `src/ui.ts`'s `renderApp` holds the current `FilterCriteria`
-  in a closure variable (starting at `EMPTY_FILTER_CRITERIA`), renders
+  in a closure variable (starting at `DEFAULT_FILTER_CRITERIA`, so completed
+  tasks are hidden from the very first render), renders
   `buildSearchFilterBar` once (between the add-task form and the task
   list), and re-renders the list (not the whole app, so the search/filter
   controls themselves are never recreated/reset) whenever its `onChange`
@@ -394,6 +408,18 @@ branch):
   live text search, the parent-stays-visible-for-a-matching-sub-task case,
   the completed-status filter, "Clear filters" restoring the full list, and
   the distinct no-results message.
+
+As of [issue #41](https://github.com/rydevops/taskmanager/issues/41), the
+"Hide completed tasks" checkbox was added (checked by default) — see the
+`FilterCriteria`/`DEFAULT_FILTER_CRITERIA` details above.
+`test/searchFilter.test.ts` gained coverage for `taskMatchesFilter`
+hiding/showing completed tasks and the status-dropdown override, plus a
+`DEFAULT_FILTER_CRITERIA` equality check; `test/ui.test.ts` gained tests for
+the checkbox's default-checked state, unchecking it to reveal completed
+tasks, the status-filter override, and "Clear filters" re-checking it. The
+pre-existing `renderApp due-date emphasis` test for a completed/overdue task
+now explicitly unchecks the box before asserting, since that task would
+otherwise be hidden by the new default.
 
 ## Settings Page
 
@@ -1078,6 +1104,16 @@ As a bug fix on [issue #39](https://github.com/rydevops/taskmanager/issues/39):
   version relied entirely on the browser's own internally-throttled
   automatic check (at most once every 24 hours), rather than happening on
   every app open as intended.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
+
+As of [issue #41](https://github.com/rydevops/taskmanager/issues/41):
+
+- A "Hide completed tasks" checkbox was added to the search/filter bar,
+  checked by default, so completed tasks are hidden from the list until the
+  user opts in (or explicitly selects the "Completed" status filter, which
+  overrides the checkbox). See the updated **Search and Filter** section
+  above for the full `FilterCriteria`/`DEFAULT_FILTER_CRITERIA` details.
 - `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
   pass.
 

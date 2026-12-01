@@ -24,14 +24,28 @@ export interface FilterCriteria {
   readonly priority: TaskPriority | 'any';
   readonly status: StatusFilter;
   readonly dueDate: DueDateFilter;
+  /** When `true`, completed tasks are hidden unless `status` is `'completed'`. */
+  readonly hideCompleted: boolean;
 }
 
-/** The default criteria: no filtering applied, matches every task. */
+/** Criteria that does not filter out any task (used as a base for resetting individual fields). */
 export const EMPTY_FILTER_CRITERIA: FilterCriteria = {
   text: '',
   priority: 'any',
   status: 'any',
   dueDate: 'any',
+  hideCompleted: false,
+};
+
+/**
+ * The criteria the app starts with: identical to `EMPTY_FILTER_CRITERIA`
+ * except `hideCompleted` defaults to `true`, so completed tasks are hidden
+ * from the list until the user opts back in (see
+ * [issue #41](https://github.com/rydevops/taskmanager/issues/41)).
+ */
+export const DEFAULT_FILTER_CRITERIA: FilterCriteria = {
+  ...EMPTY_FILTER_CRITERIA,
+  hideCompleted: true,
 };
 
 /** Returns `true` if `criteria` would not filter out any task. */
@@ -40,7 +54,8 @@ export function isFilterEmpty(criteria: FilterCriteria): boolean {
     criteria.text.trim().length === 0 &&
     criteria.priority === 'any' &&
     criteria.status === 'any' &&
-    criteria.dueDate === 'any'
+    criteria.dueDate === 'any' &&
+    !criteria.hideCompleted
   );
 }
 
@@ -72,6 +87,11 @@ export function taskMatchesFilter(
     return false;
   }
   if (criteria.dueDate !== 'any' && getDueStatus(task, now) !== criteria.dueDate) {
+    return false;
+  }
+  // Explicitly asking for the "Completed" status filter overrides the
+  // "hide completed" checkbox, so switching the dropdown always works.
+  if (criteria.hideCompleted && criteria.status !== 'completed' && task.completed) {
     return false;
   }
   return true;
@@ -173,7 +193,9 @@ function buildSelect<T extends string>(
  * Builds the search/filter bar. Calls `onChange` with the current
  * `FilterCriteria` whenever any control changes (live, on every keystroke
  * for the text input via the `input` event, and immediately for the
- * dropdowns/clear button).
+ * dropdowns/checkbox/clear button). The "Hide completed tasks" checkbox
+ * starts checked (see `DEFAULT_FILTER_CRITERIA`); "Clear filters" resets it
+ * back to checked along with the rest of the controls.
  */
 export function buildSearchFilterBar(onChange: (criteria: FilterCriteria) => void): HTMLElement {
   const bar = document.createElement('div');
@@ -206,6 +228,17 @@ export function buildSearchFilterBar(onChange: (criteria: FilterCriteria) => voi
     DUE_DATE_LABELS,
   );
 
+  const hideCompletedLabel = document.createElement('label');
+  hideCompletedLabel.className = 'search-filter-bar__hide-completed';
+
+  const hideCompletedCheckbox = document.createElement('input');
+  hideCompletedCheckbox.type = 'checkbox';
+  hideCompletedCheckbox.className = 'search-filter-bar__hide-completed-input';
+  hideCompletedCheckbox.checked = true;
+
+  hideCompletedLabel.appendChild(hideCompletedCheckbox);
+  hideCompletedLabel.appendChild(document.createTextNode('Hide completed tasks'));
+
   const clearButton = document.createElement('button');
   clearButton.type = 'button';
   clearButton.className = 'search-filter-bar__clear';
@@ -217,6 +250,7 @@ export function buildSearchFilterBar(onChange: (criteria: FilterCriteria) => voi
       priority: prioritySelect.value as TaskPriority | 'any',
       status: statusSelect.value as StatusFilter,
       dueDate: dueDateSelect.value as DueDateFilter,
+      hideCompleted: hideCompletedCheckbox.checked,
     };
   }
 
@@ -228,12 +262,14 @@ export function buildSearchFilterBar(onChange: (criteria: FilterCriteria) => voi
   prioritySelect.addEventListener('change', emitChange);
   statusSelect.addEventListener('change', emitChange);
   dueDateSelect.addEventListener('change', emitChange);
+  hideCompletedCheckbox.addEventListener('change', emitChange);
 
   clearButton.addEventListener('click', () => {
     textInput.value = '';
     prioritySelect.value = 'any';
     statusSelect.value = 'any';
     dueDateSelect.value = 'any';
+    hideCompletedCheckbox.checked = true;
     emitChange();
   });
 
@@ -241,6 +277,7 @@ export function buildSearchFilterBar(onChange: (criteria: FilterCriteria) => voi
   bar.appendChild(prioritySelect);
   bar.appendChild(statusSelect);
   bar.appendChild(dueDateSelect);
+  bar.appendChild(hideCompletedLabel);
   bar.appendChild(clearButton);
 
   return bar;

@@ -219,6 +219,17 @@ describe('renderApp due-date emphasis', () => {
     store.toggleCompleted(task.id);
     renderApp(container, store);
 
+    // "Hide completed tasks" is on by default (see issue #41), so uncheck
+    // it to make the completed task visible for this assertion.
+    const hideCompletedCheckbox = container.querySelector<HTMLInputElement>(
+      '.search-filter-bar__hide-completed-input',
+    );
+    if (!hideCompletedCheckbox) {
+      throw new Error('Hide completed checkbox not found');
+    }
+    hideCompletedCheckbox.checked = false;
+    hideCompletedCheckbox.dispatchEvent(new Event('change'));
+
     const classList = getTaskItemByTitle('Completed but overdue').classList;
     expect(classList.contains('task-item--overdue')).toBe(false);
     expect(classList.contains('task-item--due-soon')).toBe(false);
@@ -257,6 +268,16 @@ describe('renderApp search/filter bar', () => {
       throw new Error('Clear filters button not found');
     }
     return button;
+  }
+
+  function getHideCompletedCheckbox(): HTMLInputElement {
+    const checkbox = container.querySelector<HTMLInputElement>(
+      '.search-filter-bar__hide-completed-input',
+    );
+    if (!checkbox) {
+      throw new Error('Hide completed checkbox not found');
+    }
+    return checkbox;
   }
 
   /**
@@ -323,6 +344,61 @@ describe('renderApp search/filter bar', () => {
 
     expect(searchInput.value).toBe('');
     expect(visibleTitles().sort()).toEqual(['Buy groceries', 'Write quarterly report'].sort());
+  });
+
+  it('hides completed tasks by default via the "Hide completed tasks" checkbox', () => {
+    store.addTask({ title: 'Active task' });
+    const completedTask = store.addTask({ title: 'Completed task' });
+    store.toggleCompleted(completedTask.id);
+    renderApp(container, store);
+
+    expect(getHideCompletedCheckbox().checked).toBe(true);
+    expect(visibleTitles()).toEqual(['Active task']);
+  });
+
+  it('unchecking "Hide completed tasks" shows completed tasks again', () => {
+    store.addTask({ title: 'Active task' });
+    const completedTask = store.addTask({ title: 'Completed task' });
+    store.toggleCompleted(completedTask.id);
+    renderApp(container, store);
+
+    const checkbox = getHideCompletedCheckbox();
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change'));
+
+    expect(visibleTitles().sort()).toEqual(['Active task', 'Completed task'].sort());
+  });
+
+  it('selecting the completed status filter still shows completed tasks while "Hide completed tasks" is checked', () => {
+    store.addTask({ title: 'Incomplete task' });
+    const completedTask = store.addTask({ title: 'Completed task' });
+    store.toggleCompleted(completedTask.id);
+    renderApp(container, store);
+
+    expect(getHideCompletedCheckbox().checked).toBe(true);
+
+    const statusSelect = getStatusSelect();
+    statusSelect.value = 'completed';
+    statusSelect.dispatchEvent(new Event('change'));
+
+    expect(visibleTitles()).toEqual(['Completed task']);
+  });
+
+  it('clearing filters re-checks "Hide completed tasks" and hides completed tasks again', () => {
+    store.addTask({ title: 'Active task' });
+    const completedTask = store.addTask({ title: 'Completed task' });
+    store.toggleCompleted(completedTask.id);
+    renderApp(container, store);
+
+    const checkbox = getHideCompletedCheckbox();
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change'));
+    expect(visibleTitles().sort()).toEqual(['Active task', 'Completed task'].sort());
+
+    getClearButton().click();
+
+    expect(checkbox.checked).toBe(true);
+    expect(visibleTitles()).toEqual(['Active task']);
   });
 
   it('shows a distinct no-results message when no task matches the filter', () => {
