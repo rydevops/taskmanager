@@ -936,6 +936,39 @@ As of [issue #35](https://github.com/rydevops/taskmanager/issues/35):
 - `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and
   `npm run format:check` all pass.
 
+As a follow-up fix on [issue #34](https://github.com/rydevops/taskmanager/issues/34)
+("Clarify sub-task form button label"):
+
+- The "Add sub-task" toggle button in `src/ui/taskItem.ts`'s
+  `buildSubtasksSection` only opens/closes the sub-task entry form and never
+  changed its own text, so once the form was open it was ambiguous whether
+  clicking the sub-task form's own submit button ("Add Sub-task", the
+  `submitLabel` passed to `buildTaskForm`) would commit the in-progress
+  sub-task or start composing yet another one.
+- **Design decision:** fixed by changing only the sub-task form's
+  `submitLabel` (passed from `buildSubtasksSection` to `buildTaskForm`) from
+  `'Add Sub-task'` to `'Save Task'`, since that is the actual control the
+  user clicks to commit the entry they are actively composing. The outer
+  toggle button is left reading `'Add sub-task'` unconditionally — it only
+  ever toggles the form's visibility (open or closed) and is never itself
+  the commit action, so relabeling it based on open/closed state would not
+  have resolved the ambiguity and risked implying the toggle itself saves
+  data. The top-level "Add Task" form (`buildTaskForm` called without a
+  `submitLabel`, used by `renderApp`/`buildTaskForm`'s own default) is
+  unaffected — it still defaults to `'Add Task'`.
+- `test/taskItem.test.ts` gained a `buildTaskItem sub-task form button
+  label` suite covering: the toggle button still reads "Add sub-task" while
+  the form is closed; the sub-task form's submit button reads "Save Task"
+  once the form is opened (while the toggle button itself is unchanged);
+  and that a top-level `buildTaskForm` call (no `parentId`/`submitLabel`)
+  still defaults to "Add Task", proving the change is scoped to sub-tasks
+  only.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass. `npm run format:check` reports pre-existing line-ending warnings
+  across the whole repository on this Windows checkout (unrelated to this
+  change — the same warnings appear on an unmodified checkout of this
+  branch) and were not introduced or fixed by this change.
+
 ## Next Steps (for the next agent)
 
 The following have **not** been implemented yet and are good candidates for
