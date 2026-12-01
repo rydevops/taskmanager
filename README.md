@@ -35,12 +35,12 @@ locally in your browser — no server or account required.
   device/desktop. Whenever a new version is deployed, the next time you
   load or refresh the app a small banner asks whether you'd like to reload
   to get the update — nothing is ever applied silently.
-- **Automatic exit backup** — whenever you close the tab or navigate away
-  (and you have at least one task), a fresh `TaskManager-<YYYY-MM-DD>.json`
-  backup is downloaded automatically, so you always leave with an
-  up-to-date backup on disk. Browsers don't allow a custom "export before
-  you go?" dialog on exit, so this happens silently instead of via a prompt
-  you'd need to respond to — see [AGENT.md](./AGENT.md#exit-prompt) for why.
+- **Exit confirmation for unsaved changes** — if you have task changes that
+  haven't been exported yet, closing the tab or navigating away shows the
+  browser's native "leave site?" confirmation so you get a chance to cancel
+  and export first; if your most recent action was already an export (or
+  nothing has changed), you can leave without any interruption. See
+  [AGENT.md](./AGENT.md#exit-prompt) for the full design history.
 - **Modern styling & due-date emphasis** — the app ships with a cohesive
   light/dark theme (`src/style.css`), and tasks due within 3 days are
   highlighted with a warm accent, with overdue (incomplete) tasks
@@ -86,8 +86,9 @@ locally in your browser — no server or account required.
 > [issue #9](https://github.com/rydevops/taskmanager/issues/9)),
 > PWA/service worker support with an update-notification prompt (per
 > [issue #11](https://github.com/rydevops/taskmanager/issues/11)), and an
-> automatic exit backup (per
-> [issue #10](https://github.com/rydevops/taskmanager/issues/10)), and a
+> exit confirmation for unsaved changes (per
+> [issue #10](https://github.com/rydevops/taskmanager/issues/10) and
+> [issue #43](https://github.com/rydevops/taskmanager/issues/43)), and a
 > modern visual style with due-date emphasis, and a dedicated Settings page
 > hosting backup export/import plus a destructive "Reset environment"
 > action (all part of
@@ -175,10 +176,12 @@ button near the top of the page) to move data between browsers/devices:
   re-renders. If the file is missing, corrupt, or not a valid backup, an
   error message is shown and your existing data is left untouched.
 
-You don't need to remember to export before leaving: as long as you have at
-least one task, closing the tab, refreshing, or navigating away
-automatically downloads a fresh `TaskManager-<YYYY-MM-DD>.json` backup in
-the background — no confirmation dialog to dismiss.
+You don't need to manually export before every single visit — tasks are
+saved to `localStorage` automatically as you work. If you do have changes
+that haven't been exported yet when you close the tab, refresh, or navigate
+away, the browser shows its native "leave site? changes may not be saved"
+confirmation so you have a chance to cancel and export first; if your most
+recent action was already an export, you leave without any interruption.
 
 ### Search and filter
 

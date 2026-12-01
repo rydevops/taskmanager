@@ -16,8 +16,31 @@ import { clearTasks, loadTasks, saveTasks } from './storage';
 export class TaskStore {
   private tasks: Task[];
 
+  /**
+   * Tracks whether any task data has changed since the last export, so
+   * `exitPrompt.ts` can warn before leaving only when there's actually
+   * something unexported at risk. Starts `false` on load (the in-memory
+   * state matches what's persisted), flips to `true` on every mutation via
+   * `persist()`, and is cleared by `markExported()`/`resetAll()`.
+   */
+  private dirty = false;
+
   constructor() {
     this.tasks = loadTasks();
+  }
+
+  /** Returns `true` if any task has changed since the last `markExported()` call. */
+  hasUnsavedChanges(): boolean {
+    return this.dirty;
+  }
+
+  /**
+   * Marks the current task data as exported/backed-up, clearing the
+   * unsaved-changes flag. Call this immediately after a successful export
+   * (see `backupControls.ts`).
+   */
+  markExported(): void {
+    this.dirty = false;
   }
 
   /**
@@ -179,13 +202,18 @@ export class TaskStore {
    * rather than `saveTasks([])`, so no empty-array entry is left behind
    * under the storage key either). Used by the settings page's destructive
    * "Reset environment" action; irreversible.
+   *
+   * Clears `dirty` too: with no tasks left, there is nothing unexported to
+   * warn about on exit.
    */
   resetAll(): void {
     this.tasks = [];
+    this.dirty = false;
     clearTasks();
   }
 
   private persist(): void {
     saveTasks(this.tasks);
+    this.dirty = true;
   }
 }

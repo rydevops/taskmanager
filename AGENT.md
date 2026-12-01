@@ -195,43 +195,58 @@ Implemented in [issue #11](https://github.com/rydevops/taskmanager/issues/11)
 
 ## Exit Prompt
 
-Implemented in [issue #10](https://github.com/rydevops/taskmanager/issues/10)
-(part of [issue #5](https://github.com/rydevops/taskmanager/issues/5)):
+Originally implemented in [issue #10](https://github.com/rydevops/taskmanager/issues/10)
+(part of [issue #5](https://github.com/rydevops/taskmanager/issues/5)), and
+**reworked in [issue #43](https://github.com/rydevops/taskmanager/issues/43)**
+after real-world feedback that the original automatic-download behavior was
+disruptive:
 
-- **Design decision (auto-export instead of a native dialog):** the
-  `beforeunload` event only allows a page to show a single, entirely
-  browser-controlled "leave site? changes may not be saved" confirmation
-  (via `event.preventDefault()`/`event.returnValue = ''`) — it cannot
-  present custom buttons such as "Export then leave" / "Just leave", and it
-  cannot trigger a file download in response to the user accepting that
-  dialog, since by the time the user responds the unload has already
-  proceeded (or the page is kept open with no further script opportunity
-  tied to that specific click). Because a real interactive "export before
-  you go?" prompt is not something browsers allow, `src/exitPrompt.ts`
-  instead **silently triggers a backup download automatically** whenever
-  the user leaves, reusing the same `downloadBackup` function from
-  `backup.ts` used by the "Export" button. This is the only way to make
-  "the application should prompt the user to export a backup first" (per
-  **Project Overview** above) reliably actionable, and guarantees the user
-  always leaves with an up-to-date backup on disk with zero required
-  interaction.
-- **Events used:** both `beforeunload` and `pagehide` are listened for (on
-  `window` by default, injectable for testing), since `pagehide` fires more
-  reliably than `beforeunload` in some browsers/contexts (e.g. mobile
-  Safari, bfcache navigations). Both call the same handler, which is
-  harmless to invoke twice in the rare case both fire for a single exit —
-  it just downloads the backup file again.
-- **Skips empty task lists:** the backup export is skipped entirely when
-  `TaskStore.getTasks()` returns an empty array, so the user is never
-  prompted to download a pointless empty `TaskManager-<YYYY-MM-DD>.json`
-  file when they have no tasks yet.
-- **Wiring:** `src/main.ts` calls `initExitPrompt(store)` once on startup,
-  alongside `initUpdatePrompt()`.
-- **Testing:** `test/exitPrompt.test.ts` spies on `downloadBackup` (from
-  `src/backup.ts`) and dispatches synthetic `beforeunload`/`pagehide`
-  events against a plain `EventTarget` to verify the listeners are
-  registered, that a backup is exported when tasks exist, and that no
-  export happens when the task list is empty.
+- **Original design (superseded):** `beforeunload`/`pagehide` only let a
+  page do one of two things, both entirely browser-controlled: (1) show a
+  generic native "leave site?" confirmation (via `event.preventDefault()`/
+  `event.returnValue`), which can't be customized with an "Export"/"Leave"
+  choice and doesn't actually export anything itself, or (2) trigger a
+  side effect (like a file download) directly, with no further user
+  interaction possible during unload. The original implementation chose
+  option 2: silently, automatically downloading a `TaskManager-<date>.json`
+  backup on every `beforeunload`/`pagehide`. In practice this meant an
+  unwanted file download landed in the user's Downloads folder every time
+  they closed a tab, switched tabs on mobile, or navigated away — even
+  though tasks already persist automatically to `localStorage` on every
+  change, making the forced download largely redundant day-to-day.
+- **Current design:** `src/exitPrompt.ts`'s `initExitPrompt` instead only
+  warns the user when they actually have something at risk. `TaskStore`
+  (`src/taskStore.ts`) tracks a `dirty` flag: it starts `false`, is set to
+  `true` by `persist()` on every mutation (add/update/delete/import/notes),
+  and is cleared by `markExported()` (called by the Settings panel's
+  "Export" button after `downloadBackup`, see `src/ui/backupControls.ts`)
+  or by `resetAll()` (nothing left to lose after a reset). On
+  `beforeunload`, if `store.hasUnsavedChanges()` is `true`, the event is
+  made cancelable (`event.preventDefault()` plus setting `returnValue` for
+  legacy browsers), which makes the browser show its native "Leave site?
+  Changes you made may not be saved." confirmation — giving the user a
+  genuine chance to cancel navigation and export first. If the user's most
+  recent action was already an export (or nothing has changed since load),
+  they can leave without any prompt at all. `pagehide` is no longer
+  listened for, since it cannot be canceled and was only ever useful for
+  triggering the now-removed automatic download.
+- **Limitation (same as before):** browsers do not allow a custom
+  title/message/buttons on the `beforeunload` confirmation dialog (a
+  security restriction so a site can't impersonate a trusted OS dialog),
+  so the exact wording is generic and browser-controlled; this is still
+  the closest thing to a genuine "are you sure you want to exit without
+  exporting?" prompt that the web platform allows.
+- **Wiring:** `src/main.ts` still calls `initExitPrompt(store)` on startup,
+  unchanged.
+- **Testing:** `test/exitPrompt.test.ts` covers: the `beforeunload`
+  listener is registered; the event is canceled (triggering the browser's
+  confirmation) when there are unsaved changes; the event is *not*
+  canceled when there are no unsaved changes (fresh load, or after
+  `markExported()`); and a new change after an export cancels the event
+  again. `test/taskStore.test.ts` gained a `hasUnsavedChanges /
+  markExported` suite covering the `dirty` flag's full lifecycle
+  (starts clean, dirtied by a mutation, cleared by `markExported()`,
+  re-dirtied by a further mutation, cleared by `resetAll()`).
 
 ## Styling & Due-Date Emphasis
 
@@ -1114,6 +1129,33 @@ As of [issue #41](https://github.com/rydevops/taskmanager/issues/41):
   user opts in (or explicitly selects the "Completed" status filter, which
   overrides the checkbox). See the updated **Search and Filter** section
   above for the full `FilterCriteria`/`DEFAULT_FILTER_CRITERIA` details.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
+
+As of [issue #43](https://github.com/rydevops/taskmanager/issues/43):
+
+- The automatic "download a backup on every exit" behavior (from
+  [issue #10](https://github.com/rydevops/taskmanager/issues/10)) has been
+  replaced with a conditional exit confirmation. **Context:** a user on a
+  company-managed Chrome install reported that their task list disappeared
+  after fully closing and reopening the browser (though it survived closing
+  just the tab); investigation traced this to the `DefaultCookiesSetting`
+  Chrome Enterprise policy being set to `4` ("session only, clear on
+  browser close"), which clears the entire per-origin storage bucket —
+  `localStorage`, IndexedDB, Cache Storage, and Service Worker
+  registrations alike — on every full browser close. Since that is an
+  IT-enforced policy outside the app's control (and switching storage
+  mechanisms, e.g. to IndexedDB, would not help, as it's cleared by the
+  same policy bucket), the user opted to keep manual export/import as the
+  only true cross-restart backup mechanism, and asked instead for the
+  disruptive automatic download on every exit to be removed, replaced with
+  a prompt that only interrupts the user when they actually have
+  unexported changes.
+- See the reworked **Exit Prompt** section above for the full
+  implementation: `TaskStore` now tracks a `dirty`/unsaved-changes flag,
+  `src/exitPrompt.ts` only makes `beforeunload` cancelable (triggering the
+  browser's native "leave site?" confirmation) when that flag is `true`,
+  and the Settings panel's "Export" button clears it.
 - `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
   pass.
 

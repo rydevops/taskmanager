@@ -19,6 +19,7 @@ export function buildBackupControls(store: TaskStore, onImported: () => void): H
   exportButton.textContent = 'Export';
   exportButton.addEventListener('click', () => {
     downloadBackup(store.getTasks());
+    store.markExported();
   });
 
   const importLabel = document.createElement('label');

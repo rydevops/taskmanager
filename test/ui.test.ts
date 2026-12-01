@@ -466,8 +466,9 @@ describe('renderApp backup controls', () => {
     input.dispatchEvent(new Event('change'));
   }
 
-  it('clicking Export triggers a backup download', () => {
+  it('clicking Export triggers a backup download and clears unsaved changes', () => {
     store.addTask({ title: 'Existing task' });
+    expect(store.hasUnsavedChanges()).toBe(true);
     renderApp(container, store);
     openSettings();
 
@@ -475,6 +476,7 @@ describe('renderApp backup controls', () => {
 
     expect(createObjectURLSpy).toHaveBeenCalledTimes(1);
     expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+    expect(store.hasUnsavedChanges()).toBe(false);
   });
 
   it('importing a valid backup file wipes and restores data, then re-renders', async () => {

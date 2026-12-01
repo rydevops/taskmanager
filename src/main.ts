@@ -4,8 +4,8 @@
  * UI (see `ui.ts`) into the `#app` element defined in `index.html`. Also
  * applies the user's light/dark theme preference (see `theme.ts`),
  * registers the PWA service worker and wires up the version-check reload
- * prompt (see `updatePrompt.ts`) and the exit-prompt auto-backup (see
- * `exitPrompt.ts`).
+ * prompt (see `updatePrompt.ts`) and the exit confirmation for unexported
+ * changes (see `exitPrompt.ts`).
  */
 import './style.css';
 import { TaskStore } from './taskStore';
