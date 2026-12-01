@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createTask } from '../src/task';
 import { TaskStore } from '../src/taskStore';
 import { buildTaskItem } from '../src/ui/taskItem';
+import { buildTaskForm } from '../src/ui/taskForm';
 
 describe('buildTaskItem', () => {
   let store: TaskStore;
@@ -236,5 +237,61 @@ describe('buildTaskItem expand/collapse (issue #35)', () => {
     expect(itemB.classList.contains('task-item--collapsed')).toBe(true);
     expect(expandedIds.has(taskA.id)).toBe(true);
     expect(expandedIds.has(taskB.id)).toBe(false);
+  });
+});
+
+describe('buildTaskItem sub-task form button label', () => {
+  let store: TaskStore;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    store = new TaskStore();
+  });
+
+  // See issue #34: the "Add sub-task" toggle button must keep its label
+  // while the sub-task form is closed, but the form's own submit button
+  // must read "Save Task" once open, since that is the actual control that
+  // commits the in-progress sub-task (rather than starting another one).
+  it('keeps the toggle button reading "Add sub-task" when the form is closed', () => {
+    const task = store.addTask({ title: 'Parent task' });
+    const item = buildTaskItem(task, store, () => {});
+
+    const toggleButton = item.querySelector<HTMLButtonElement>('.task-item__add-subtask-toggle');
+    expect(toggleButton?.textContent).toBe('Add sub-task');
+  });
+
+  it('shows a "Save Task" submit button on the sub-task form once opened', () => {
+    const task = store.addTask({ title: 'Parent task' });
+    const item = buildTaskItem(task, store, () => {});
+
+    const toggleButton = item.querySelector<HTMLButtonElement>('.task-item__add-subtask-toggle');
+    toggleButton!.dispatchEvent(new Event('click', { bubbles: true }));
+
+    const subtaskForm = item.querySelector<HTMLFormElement>('.task-form');
+    const submitButton = subtaskForm?.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submitButton?.textContent).toBe('Save Task');
+    // The toggle button itself still just toggles visibility; it is
+    // unaffected by the form's own submit-button label.
+    expect(toggleButton?.textContent).toBe('Add sub-task');
+  });
+
+  it('does not affect the top-level "Add Task" form submit label', () => {
+    const task = store.addTask({ title: 'Parent task' });
+    const item = buildTaskItem(task, store, () => {});
+    const toggleButton = item.querySelector<HTMLButtonElement>('.task-item__add-subtask-toggle');
+    toggleButton!.dispatchEvent(new Event('click', { bubbles: true }));
+
+    // The sub-task form's submit button is "Save Task"...
+    const subtaskForm = item.querySelector<HTMLFormElement>('.task-form');
+    expect(
+      subtaskForm?.querySelector<HTMLButtonElement>('button[type="submit"]')?.textContent,
+    ).toBe('Save Task');
+
+    // ...while a brand-new top-level task form (no parentId/submitLabel)
+    // still defaults to "Add Task".
+    const topLevelForm = buildTaskForm({ store, onCreated: () => {} });
+    expect(topLevelForm.querySelector<HTMLButtonElement>('button[type="submit"]')?.textContent).toBe(
+      'Add Task',
+    );
   });
 });

@@ -398,7 +398,12 @@ function buildSubtasksSection(
         buildTaskForm({
           store,
           parentId: task.id,
-          submitLabel: 'Add Sub-task',
+          // The outer toggle button already reads "Add sub-task" when the
+          // form is closed; once it's open the user is actively composing
+          // a new sub-task's fields, so the form's own submit button reads
+          // "Save Task" to unambiguously mean "commit this entry" rather
+          // than implying it starts yet another new sub-task (issue #34).
+          submitLabel: 'Save Task',
           onCreated: onChanged,
         }),
       );
