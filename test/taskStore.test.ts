@@ -178,4 +178,48 @@ describe('TaskStore', () => {
 
     expect(() => store.addNote(task.id, '   ')).toThrow(/text must not be empty/i);
   });
+
+  describe('hasUnsavedChanges / markExported', () => {
+    it('starts with no unsaved changes', () => {
+      const store = new TaskStore();
+
+      expect(store.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('marks changes as unsaved after a mutation', () => {
+      const store = new TaskStore();
+
+      store.addTask({ title: 'Task A' });
+
+      expect(store.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('clears the unsaved-changes flag after markExported', () => {
+      const store = new TaskStore();
+      store.addTask({ title: 'Task A' });
+
+      store.markExported();
+
+      expect(store.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('marks changes as unsaved again after a further mutation post-export', () => {
+      const store = new TaskStore();
+      const task = store.addTask({ title: 'Task A' });
+      store.markExported();
+
+      store.updateTask(task.id, { title: 'Task A (edited)' });
+
+      expect(store.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('clears the unsaved-changes flag after resetAll', () => {
+      const store = new TaskStore();
+      store.addTask({ title: 'Task A' });
+
+      store.resetAll();
+
+      expect(store.hasUnsavedChanges()).toBe(false);
+    });
+  });
 });
