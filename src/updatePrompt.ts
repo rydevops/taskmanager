@@ -15,6 +15,14 @@ import { registerSW } from 'virtual:pwa-register';
 const BANNER_ID = 'pwa-update-banner';
 
 /**
+ * How often to re-check for an updated service worker while the app stays
+ * open, in addition to the immediate check performed on every registration
+ * (see `initUpdatePrompt`). An hour is frequent enough to catch an update
+ * during a long-lived session without hammering the server.
+ */
+const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+
+/**
  * Builds (and appends to `document.body`) the update-available banner, with
  * "Reload" and "Dismiss" buttons. Exported separately from
  * `initUpdatePrompt` so the UI itself can be unit-tested without needing to
@@ -71,9 +79,32 @@ export function showUpdateBanner(
 /**
  * Registers the service worker and wires up the reload-confirmation
  * banner. Call once from `main.ts` on app startup.
+ *
+ * Browsers only perform their *own* automatic update check on their own
+ * schedule (bypassing the HTTP cache only if the last check was more than
+ * 24 hours ago - see the Service Worker spec / MDN's
+ * `ServiceWorkerRegistration.update()` docs) - simply loading/reloading the
+ * page does not guarantee a fresh check happens on every visit. Since
+ * GitHub Pages serves `sw.js` with normal HTTP caching, a user reopening
+ * the app more often than once every 24 hours could go a full day without
+ * ever being offered an available update. `onRegisteredSW` exposes the
+ * underlying `ServiceWorkerRegistration`, so we explicitly call `update()`
+ * immediately after every registration (i.e. on every app load/reload),
+ * plus on an interval for long-lived sessions, to make sure a real update
+ * check actually happens regardless of the browser's internal throttling.
  */
 export function initUpdatePrompt(doc: Document = document): void {
   const updateSW = registerSW({
+    onRegisteredSW(_swScriptUrl, registration) {
+      if (!registration) {
+        return;
+      }
+
+      void registration.update();
+      setInterval(() => {
+        void registration.update();
+      }, UPDATE_CHECK_INTERVAL_MS);
+    },
     onNeedRefresh() {
       showUpdateBanner(
         () => {

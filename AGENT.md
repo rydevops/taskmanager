@@ -174,6 +174,24 @@ Implemented in [issue #11](https://github.com/rydevops/taskmanager/issues/11)
   build) and covers both the banner UI in isolation (render, reload click,
   dismiss click, no duplicate banners) and the `registerSW`/`updateSW(true)`
   wiring in `initUpdatePrompt`.
+- **Explicit update checks (fix for [issue #39](https://github.com/rydevops/taskmanager/issues/39)):**
+  simply loading/reloading the page does **not** guarantee the browser
+  checks for a new service worker version on every visit — per the Service
+  Worker spec/MDN, browsers only run their *own* automatic update check on
+  their own internal schedule, bypassing the HTTP cache only if the last
+  check was more than 24 hours ago. Since GitHub Pages serves `sw.js` with
+  normal HTTP caching, a user reopening the app more often than once every
+  24 hours could go a full day without ever being offered an available
+  update. `initUpdatePrompt` now uses the `onRegisteredSW` callback (which
+  receives the underlying `ServiceWorkerRegistration`) to call
+  `registration.update()` explicitly immediately after every registration
+  (i.e. on every app load/reload), plus on a repeating one-hour
+  `setInterval` to also catch an update during a long-lived session,
+  instead of relying solely on the browser's own throttled automatic check.
+  `test/updatePrompt.test.ts` covers the immediate `update()` call on
+  registration, the hourly repeat (via `vi.useFakeTimers`), and the
+  no-registration-available case (`onRegisteredSW` can be called with
+  `undefined` if `serviceWorker` isn't supported).
 
 ## Exit Prompt
 
@@ -1049,6 +1067,19 @@ As of [issue #33](https://github.com/rydevops/taskmanager/issues/33):
   per the issue).
 - `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and
   `npm run format:check` all pass.
+
+As a bug fix on [issue #39](https://github.com/rydevops/taskmanager/issues/39):
+
+- The "new version available" reload banner wasn't reliably appearing when
+  the app was reopened after a new version had been deployed. Root cause
+  and fix are documented in the **PWA & Update Notifications** section
+  above (under "Explicit update checks"): `initUpdatePrompt` previously
+  never called `ServiceWorkerRegistration.update()`, so detection of a new
+  version relied entirely on the browser's own internally-throttled
+  automatic check (at most once every 24 hours), rather than happening on
+  every app open as intended.
+- `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` all
+  pass.
 
 ## Next Steps (for the next agent)
 

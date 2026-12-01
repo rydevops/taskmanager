@@ -117,4 +117,57 @@ describe('initUpdatePrompt', () => {
 
     expect(updateSWMock).not.toHaveBeenCalled();
   });
+
+  it('explicitly checks for an update as soon as the service worker is registered', () => {
+    // Regression test for https://github.com/rydevops/taskmanager/issues/39:
+    // browsers only run their own automatic update check on their own
+    // schedule (at most once every 24 hours), so without an explicit
+    // `registration.update()` call a newly deployed version could go
+    // undetected for a full day even though the user reopens the app far
+    // more often than that.
+    const updateMock = vi.fn();
+    const registrationMock = { update: updateMock } as unknown as ServiceWorkerRegistration;
+    registerSWMock.mockImplementation((options: RegisterSWOptions) => {
+      options.onRegisteredSW?.('/sw.js', registrationMock);
+      return vi.fn();
+    });
+
+    initUpdatePrompt();
+
+    expect(updateMock).toHaveBeenCalledOnce();
+  });
+
+  it('periodically re-checks for an update while the app stays open', () => {
+    vi.useFakeTimers();
+    try {
+      const updateMock = vi.fn();
+      const registrationMock = { update: updateMock } as unknown as ServiceWorkerRegistration;
+      registerSWMock.mockImplementation((options: RegisterSWOptions) => {
+        options.onRegisteredSW?.('/sw.js', registrationMock);
+        return vi.fn();
+      });
+
+      initUpdatePrompt();
+      expect(updateMock).toHaveBeenCalledOnce();
+
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(updateMock).toHaveBeenCalledTimes(2);
+
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(updateMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not attempt to check for updates when no registration is available', () => {
+    registerSWMock.mockImplementation((options: RegisterSWOptions) => {
+      options.onRegisteredSW?.('/sw.js', undefined);
+      return vi.fn();
+    });
+
+    expect(() => {
+      initUpdatePrompt();
+    }).not.toThrow();
+  });
 });
