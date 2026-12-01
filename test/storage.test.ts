@@ -73,5 +73,16 @@ describe('storage', () => {
     expect(task?.reminderDate).toBeNull();
     expect(task?.parentId).toBeNull();
     expect(task?.references).toEqual([]);
+    expect(task?.notes).toEqual([]);
+  });
+
+  it('filters out entries whose notes are not an array of valid TaskNote objects', () => {
+    const validTask = createTask({ title: 'Valid' });
+    window.localStorage.setItem(
+      'taskmanager.tasks',
+      JSON.stringify([validTask, { ...validTask, id: 'bad-notes', notes: [{ id: 'n1' }] }]),
+    );
+
+    expect(loadTasks()).toEqual([validTask]);
   });
 });

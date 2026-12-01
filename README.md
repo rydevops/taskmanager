@@ -67,6 +67,12 @@ locally in your browser — no server or account required.
   the scrolling task list — see
   [AGENT.md](./AGENT.md#responsive-app-shell-mobiledesktop-layout) for
   details.
+- **Task notes** — any task or sub-task can have an ordered, timestamped
+  list of free-form notes attached (distinct from its single description
+  field) — a running log you can add to over time (e.g. "called the
+  vendor, waiting on a quote"). Notes are append-only: once added, a note
+  cannot be edited or deleted, by design — see
+  [AGENT.md](./AGENT.md#task-notes) for details.
 
 > **Status:** Local task storage, a basic task list UI
 > (add/edit/delete/complete, per
@@ -83,7 +89,9 @@ locally in your browser — no server or account required.
 > [issue #23](https://github.com/rydevops/taskmanager/issues/23)), and a
 > responsive header/sidebar layout that adapts between mobile and desktop
 > screen sizes (per
-> [issue #29](https://github.com/rydevops/taskmanager/issues/29)) are all
+> [issue #29](https://github.com/rydevops/taskmanager/issues/29)), and
+> per-task notes (per
+> [issue #33](https://github.com/rydevops/taskmanager/issues/33)) are all
 > implemented. See [AGENT.md](./AGENT.md) for the current status and
 > planned next steps.
 
@@ -189,6 +197,22 @@ narrow down what's shown:
 - **Clear filters** resets the bar and restores the full, unfiltered list.
 - If no task matches the current search/filters, a "No tasks match your
   search/filters" message is shown in place of the list.
+
+### Task notes
+
+Each task (and each sub-task) has its own notes log, separate from its
+description field. Scroll to the "Add a note…" box below a task's
+references to use it:
+
+- Type free-form text and click "Add note" (or submit the form) to append
+  it to the task's notes list; each note is shown with the date/time it was
+  added, oldest first.
+- Notes are **append-only** — there is no way to edit or delete a note once
+  added. This is a deliberate design choice (see
+  [AGENT.md](./AGENT.md#task-notes)) so notes stay a reliable, immutable
+  running log rather than another editable field.
+- Notes are stored with the rest of the task data, so they persist across
+  reloads and survive export/import backups just like everything else.
 
 ### Resetting your environment
 

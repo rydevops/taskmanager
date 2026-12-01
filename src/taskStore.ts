@@ -6,6 +6,7 @@
 import {
   applyTaskUpdate,
   createTask,
+  createTaskNote,
   type NewTaskInput,
   type Task,
   type TaskUpdateInput,
@@ -101,6 +102,39 @@ export class TaskStore {
       return undefined;
     }
     return this.updateTask(id, { completed: !existing.completed });
+  }
+
+  /**
+   * Appends a new, timestamped note to the task with the given id. Returns
+   * the updated task, or `undefined` if not found. Throws an `Error` if
+   * `text` is empty/whitespace-only (via `createTaskNote`).
+   *
+   * **Design decision (append-only notes, issue #33):** unlike
+   * `references`, there is deliberately no `removeNote`/`updateNote` here
+   * and `notes` is not part of `TaskUpdateInput` - notes are meant to be a
+   * running log of free-form thoughts/events over a task's lifetime (e.g.
+   * "called the vendor, waiting on a quote"), where the value is in an
+   * immutable, chronological record rather than an editable field. This
+   * keeps the feature simple (per the issue's "keep it simple" guidance)
+   * and sidesteps needing confirmation UI for note deletion. If a real need
+   * for editing/removing individual notes emerges later, this is the single
+   * place to add it.
+   */
+  addNote(id: string, text: string): Task | undefined {
+    const index = this.tasks.findIndex((task) => task.id === id);
+    const existing = this.tasks[index];
+    if (index === -1 || existing === undefined) {
+      return undefined;
+    }
+    const note = createTaskNote(text);
+    const updated: Task = {
+      ...existing,
+      notes: [...existing.notes, note],
+      updatedAt: new Date().toISOString(),
+    };
+    this.tasks[index] = updated;
+    this.persist();
+    return updated;
   }
 
   /**

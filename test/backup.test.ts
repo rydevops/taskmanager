@@ -88,6 +88,17 @@ describe('importBackup', () => {
     expect(store.getTasks()).toEqual(importedTasks);
   });
 
+  it('round-trips notes through export/import', () => {
+    const store = new TaskStore();
+    const task = store.addTask({ title: 'Task with notes' });
+    const withNote = store.addNote(task.id, 'Called the vendor, waiting on a quote.');
+
+    const importResult = importBackup(store, serializeBackup([withNote!]));
+
+    expect(importResult.success).toBe(true);
+    expect(store.getTasks()[0]?.notes).toEqual(withNote?.notes);
+  });
+
   it('leaves existing data untouched when the backup is invalid JSON', () => {
     const store = new TaskStore();
     store.addTask({ title: 'Existing task' });

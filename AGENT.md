@@ -509,6 +509,76 @@ Implemented for [issue #35](https://github.com/rydevops/taskmanager/issues/35)
   toggle continue to pass unmodified, since they drive those (now
   `hidden`-while-collapsed) elements via `dispatchEvent` directly rather
   than depending on visibility.
+
+## Task Notes
+
+Implemented for [issue #33](https://github.com/rydevops/taskmanager/issues/33):
+
+- **Data model (`src/task.ts`):** a new `TaskNote` interface —
+  `{ readonly id, readonly text, readonly createdAt }` — and a `notes:
+  TaskNote[]` field on `Task` (ordered, oldest-first). `createTaskNote(text)`
+  generates an id and an ISO `createdAt` timestamp and throws if `text` is
+  empty/whitespace-only, mirroring `createTaskReference`'s validation
+  style. `createTask` always initializes `notes: []` for a brand-new task.
+- **Design decision — append-only, no edit/delete (the open question the
+  issue raised):** unlike `TaskReference` (which supports add *and*
+  remove via `updateTask({ references: [...] })`), `notes` is deliberately
+  **not** part of `NewTaskInput`/`TaskUpdateInput`, and `applyTaskUpdate`
+  never touches it (it is carried over unchanged via the existing `...task`
+  spread). The only way to add a note is `TaskStore.addNote(id, text)`,
+  and there is intentionally no `removeNote`/`updateNote`. Rationale: notes
+  are meant to be a reliable, chronological running log of free-form
+  thoughts/events over a task's life (e.g. "called the vendor, waiting on
+  a quote"), where an immutable record is more valuable than an editable
+  one, and append-only avoids needing extra confirmation UI for deletion
+  (keeping the feature "simple", per the issue). If a genuine need to edit
+  or remove an individual note emerges later, `TaskStore.addNote` is the
+  single place designed to grow a sibling `removeNote`/`updateNote` method.
+- **`TaskStore.addNote(id, text)` (`src/taskStore.ts`):** looks up the task,
+  calls `createTaskNote(text)` (so an empty note throws), appends it to a
+  **new** `notes` array (immutability consistent with the rest of the
+  store), refreshes `updatedAt`, persists, and returns the updated task (or
+  `undefined` for an unknown id).
+- **Persistence (`src/storage.ts`):** a new `isTaskNote` type guard
+  validates `{ id, text, createdAt }` are all strings; `isTask` now also
+  accepts an optional `notes` array (validated element-by-element via
+  `isTaskNote`) so older persisted/imported tasks without a `notes` field
+  are still accepted, and `normalizeTask` defaults `notes` to `[]` when
+  missing — the same backward-compatibility pattern already used for
+  `references`/`priority`/etc.
+- **Backup export/import (`src/backup.ts`):** required no changes — it
+  already delegates shape validation to `isTaskArray`/`isTask` and
+  round-trips whatever fields a `Task` has, so notes are included in
+  exported JSON and restored on import automatically once `isTask`/
+  `normalizeTask` understood the new field.
+- **UI (`src/ui/taskItem.ts`):** a new `buildNotesSection` renders each
+  task's notes as a `<ul class="task-item__note-list">` (each entry showing
+  a formatted local timestamp and the note text) plus a
+  `<form class="task-item__note-form">` with a `<textarea>` and an "Add
+  note" submit button; submitting with non-empty text calls
+  `store.addNote` and clears the textarea, submitting with empty/
+  whitespace-only text is a no-op. Placed between the references section
+  and the sub-tasks section in `buildTaskItem`'s output; since
+  `buildTaskItem` is already recursive, every sub-task gets its own
+  independent notes log for free, with no extra wiring needed.
+- **Styling (`src/style.css`):** `.task-item__notes`/`.task-item__note-list`/
+  `.task-item__note`/`.task-item__note-timestamp`/`.task-item__note-text`/
+  `.task-item__note-form` follow the same card-adjacent, flex-based layout
+  already used for `.task-item__references`/`.task-item__reference-list`
+  (the closest existing analog), reusing the same spacing scale and
+  `--color-text-muted` custom property for the timestamp.
+- **Testing:** `test/task.test.ts` covers `createTaskNote` (id generation,
+  trimming, empty-text rejection) and that `applyTaskUpdate` leaves
+  `notes` untouched; `test/taskStore.test.ts` covers `addNote` appending
+  in order, persisting, returning `undefined` for an unknown id, and
+  throwing on empty text; `test/storage.test.ts` extends the
+  legacy-defaults test to assert `notes` defaults to `[]` and adds a case
+  rejecting entries with a malformed `notes` array; `test/backup.test.ts`
+  adds a round-trip test exporting/importing a task with a note attached;
+  `test/taskItem.test.ts` adds a `notes` suite covering the empty state,
+  rendering existing notes in order, submitting the add-note form (via
+  `store.addNote` and `onChanged`), and ignoring an empty/whitespace-only
+  submission.
 - `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and
   `npm run format:check` all pass.
 
@@ -968,6 +1038,17 @@ As a follow-up fix on [issue #34](https://github.com/rydevops/taskmanager/issues
   across the whole repository on this Windows checkout (unrelated to this
   change — the same warnings appear on an unmodified checkout of this
   branch) and were not introduced or fixed by this change.
+
+As of [issue #33](https://github.com/rydevops/taskmanager/issues/33):
+
+- Tasks and sub-tasks can now have an ordered, append-only list of
+  timestamped notes attached, separate from the single `description`
+  field — see the new **Task Notes** section above for the full data
+  model, persistence, UI, and design-decision details (notably: notes are
+  append-only by design, with no edit/delete, to keep the feature simple
+  per the issue).
+- `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and
+  `npm run format:check` all pass.
 
 ## Next Steps (for the next agent)
 

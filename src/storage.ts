@@ -7,7 +7,13 @@
  * a JSON array, which also keeps future export/import (whole-dataset backup)
  * straightforward.
  */
-import { TASK_PRIORITIES, type Task, type TaskPriority, type TaskReference } from './task';
+import {
+  TASK_PRIORITIES,
+  type Task,
+  type TaskNote,
+  type TaskPriority,
+  type TaskReference,
+} from './task';
 
 const STORAGE_KEY = 'taskmanager.tasks';
 
@@ -31,15 +37,27 @@ function isTaskReference(value: unknown): value is TaskReference {
   );
 }
 
+function isTaskNote(value: unknown): value is TaskNote {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate['id'] === 'string' &&
+    typeof candidate['text'] === 'string' &&
+    typeof candidate['createdAt'] === 'string'
+  );
+}
+
 /**
  * Narrows an unknown value to a `Task`, without using `any`. Exported so
  * other modules (e.g. backup import validation) can reuse this type guard
  * rather than duplicating it.
  *
  * The newer fields (`priority`, `dueDate`, `reminderDate`, `parentId`,
- * `references`) are validated as optional here, so that data persisted
- * before those fields existed (older `localStorage` entries or backup
- * files) is still accepted; `normalizeTask` fills in their defaults
+ * `references`, `notes`) are validated as optional here, so that data
+ * persisted before those fields existed (older `localStorage` entries or
+ * backup files) is still accepted; `normalizeTask` fills in their defaults
  * afterwards so the rest of the app can rely on every `Task` having them
  * populated.
  */
@@ -76,6 +94,12 @@ export function isTask(value: unknown): value is Task {
   ) {
     return false;
   }
+  if (
+    candidate['notes'] !== undefined &&
+    !(Array.isArray(candidate['notes']) && candidate['notes'].every(isTaskNote))
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -103,6 +127,7 @@ export function normalizeTask(task: Task): Task {
     reminderDate: task.reminderDate ?? null,
     parentId: task.parentId ?? null,
     references: task.references ?? [],
+    notes: task.notes ?? [],
   };
 }
 

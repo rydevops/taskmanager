@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyTaskUpdate, createTask, createTaskReference } from '../src/task';
+import { applyTaskUpdate, createTask, createTaskNote, createTaskReference } from '../src/task';
 
 describe('createTask', () => {
   it('creates a task with a generated id, trimmed title, and timestamps', () => {
@@ -41,6 +41,12 @@ describe('createTask', () => {
     expect(task.references).toEqual([]);
   });
 
+  it('always starts with an empty notes list', () => {
+    const task = createTask({ title: 'No notes yet' });
+
+    expect(task.notes).toEqual([]);
+  });
+
   it('uses the supplied priority, dates, parentId, and references', () => {
     const reference = createTaskReference('Design doc', 'https://example.com/doc');
     const task = createTask({
@@ -72,6 +78,27 @@ describe('createTaskReference', () => {
   it('throws when the label or url is empty', () => {
     expect(() => createTaskReference('   ', 'https://example.com')).toThrow(/label/i);
     expect(() => createTaskReference('Label', '   ')).toThrow(/url/i);
+  });
+});
+
+describe('createTaskNote', () => {
+  it('creates a note with a generated id, trimmed text, and a created timestamp', () => {
+    const note = createTaskNote('  Called the vendor, waiting on a quote.  ');
+
+    expect(note.id).toBeTruthy();
+    expect(note.text).toBe('Called the vendor, waiting on a quote.');
+    expect(() => new Date(note.createdAt).toISOString()).not.toThrow();
+  });
+
+  it('generates unique ids for distinct notes', () => {
+    const first = createTaskNote('First note');
+    const second = createTaskNote('Second note');
+
+    expect(first.id).not.toBe(second.id);
+  });
+
+  it('throws when the text is empty or whitespace-only', () => {
+    expect(() => createTaskNote('   ')).toThrow(/text must not be empty/i);
   });
 });
 
@@ -141,5 +168,15 @@ describe('applyTaskUpdate', () => {
     expect(updated.dueDate).toBeNull();
     expect(updated.reminderDate).toBeNull();
     expect(updated.parentId).toBeNull();
+  });
+
+  it('leaves notes untouched, since notes are append-only via TaskStore.addNote, not applyTaskUpdate', () => {
+    const original = createTask({ title: 'Task' });
+    const note = createTaskNote('Existing note');
+    const withNote = { ...original, notes: [note] };
+
+    const updated = applyTaskUpdate(withNote, { title: 'Renamed' });
+
+    expect(updated.notes).toEqual([note]);
   });
 });
