@@ -46,6 +46,13 @@ locally in your browser — no server or account required.
   highlighted with a warm accent, with overdue (incomplete) tasks
   highlighted even more strongly — see
   [AGENT.md](./AGENT.md#styling--due-date-emphasis) for details.
+- **Collapsed-by-default task list** — every task and sub-task renders
+  collapsed by default (title, completed checkbox, and an expand/collapse
+  toggle only), so the list stays easy to scan; click the toggle (▸/▾) on
+  any task to reveal its full detail (description, dates, references,
+  priority, delete button, and sub-tasks) or hide it again. Each task's
+  expand/collapse state is independent and works at every nesting level —
+  see [AGENT.md](./AGENT.md#collapsed-task-view) for details.
 - **Search and filter** — a search/filter bar above the task list lets you
   search by title/description text (live, as you type) and filter by
   priority, status (active/completed), and due-date urgency (overdue, due
@@ -123,7 +130,10 @@ The app is automatically built and deployed to GitHub Pages at
 
 Run `npm run dev` and open the printed local URL in your browser. Use the
 form at the top to add a task (title required, description optional). Each
-task in the list below can be:
+task in the list starts out **collapsed**, showing only its title, a
+completed checkbox, and an expand/collapse toggle (▸). Click the toggle (or
+press Enter/Space while it's focused) to expand a task and reveal its full
+detail, where it can be:
 
 - **Marked complete/incomplete** via its checkbox.
 - **Edited** by clicking its rendered title/description (or pressing
@@ -131,6 +141,13 @@ task in the list below can be:
   Markdown source, typing the change, then leaving the field (blur, or
   Enter for the title) to save it and switch back to the rendered view.
 - **Deleted** via its "Delete" button.
+
+Click the toggle again (now ▾) to collapse the task back down. Each task
+and sub-task's expand/collapse state is independent of every other task's,
+and sub-tasks (once revealed by expanding their parent) default to
+collapsed themselves until explicitly expanded too. Expand/collapse state
+is purely visual and resets to fully collapsed on every page load/refresh
+— see [AGENT.md](./AGENT.md#collapsed-task-view) for why.
 
 All tasks are saved to the browser's `localStorage` after every change, so
 they persist across page reloads (but are specific to that browser/device).
@@ -166,6 +183,9 @@ narrow down what's shown:
 - Sub-tasks are filtered the same way, and a parent task is kept visible
   whenever one of its (possibly nested) sub-tasks matches, so filtering
   never hides a matching sub-task inside a collapsed-looking parent.
+  Collapse/expand state is independent of search/filter: a matching task
+  still renders collapsed by default even while a filter is active — click
+  its toggle to see why it matched.
 - **Clear filters** resets the bar and restores the full, unfiltered list.
 - If no task matches the current search/filters, a "No tasks match your
   search/filters" message is shown in place of the list.

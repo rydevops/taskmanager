@@ -610,6 +610,28 @@ textarea {
   flex-wrap: wrap;
 }
 
+/* Expand/collapse toggle (see issue #35): a small disclosure button shown
+   on every task/sub-task, collapsed (showing only the toggle, completed
+   checkbox, and title) by default. */
+.task-item__toggle {
+  flex: 0 0 auto;
+  background: transparent;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  padding: 0.2rem 0.5rem;
+  line-height: 1;
+  font-size: 0.8rem;
+}
+
+.task-item__toggle:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.task-item--collapsed {
+  padding-bottom: 0.6rem;
+}
+
 .task-item__title {
   flex: 1 1 10rem;
   min-width: 0;

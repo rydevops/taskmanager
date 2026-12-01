@@ -420,6 +420,98 @@ branch):
   that typing `DELETE` and clicking the confirm button clears tasks from
   both the `TaskStore` and `localStorage`, leaving the task list empty.
 
+## Collapsed Task View
+
+Implemented for [issue #35](https://github.com/rydevops/taskmanager/issues/35)
+("Default task list to collapsed view with expand/collapse on demand"):
+
+- **Behavior:** every task and sub-task defaults to a **collapsed** state,
+  showing only its completed checkbox, title, and an expand/collapse toggle
+  button (`.task-item__toggle`, a disclosure-triangle `▸`/`▾` button with
+  `aria-expanded="false"|"true"` and a descriptive `aria-label`, e.g.
+  `Expand details for "Buy milk"`). Clicking the toggle reveals the task's
+  full existing detail — priority select, delete button, description, due/
+  reminder dates, references, and its (collapsed-by-default) sub-tasks list
+  — exactly as it rendered before this change; clicking it again hides that
+  detail. Expand/collapse is **per-task and fully independent**: toggling
+  one task's state never affects any other task's, including its own
+  parent or siblings. Sub-tasks nested inside an expanded parent still
+  default to collapsed themselves (recursively, at every nesting depth)
+  until individually expanded, per the issue's acceptance criteria.
+- **Design decision — no persistence across reloads:** expand/collapse
+  state is intentionally **not** written to `localStorage`/the task store;
+  every task renders fully collapsed again on every fresh page load. This
+  keeps it purely transient UI state with no schema/migration concerns,
+  matching the issue's explicitly-allowed simpler option.
+- **Design decision — state survives re-renders via a shared `Set`:**
+  `src/ui.ts`'s `renderApp` fully rebuilds the task list DOM
+  (`listContainer.innerHTML = ''` + `buildTaskList(...)`) on every mutation
+  (add/edit/delete/toggle-complete/filter change/etc., via the existing
+  `onChanged`/`render()` pattern). If expand/collapse state were stored
+  only as local variables inside each `buildTaskItem` call, every such
+  rebuild would silently re-collapse every task - a bad regression. Instead,
+  `renderApp` holds one `const expandedIds = new Set<string>()` in its
+  closure (alongside the existing `criteria` variable) that survives across
+  `render()` calls, and threads it as a new parameter through
+  `buildTaskList(store, onChanged, criteria, expandedIds)` and
+  `buildTaskItem(task, store, onChanged, visibleIds, expandedIds)` (both
+  default this parameter to `new Set()` so every other/pre-existing caller,
+  including every existing test, is unaffected). The same `Set` instance is
+  passed to every recursively-built sub-task, so a toggle anywhere in the
+  tree mutates the one shared set consistently.
+- **Design decision — toggling updates the DOM in place, not via a full
+  re-render:** rather than calling the existing `onChanged()` callback
+  (which would trigger `renderApp`'s full list rebuild just to flip one
+  task's visibility), `buildTaskItem`'s toggle button directly mutates
+  `expandedIds` and calls a local `applyExpanded(expanded)` closure that
+  toggles `task-item--collapsed`/`task-item--expanded` classes on the `<li>`,
+  updates the toggle's `aria-expanded`/`aria-label`/icon text, and sets
+  `.hidden` on the already-built priority-select, delete button,
+  description field, dates row, references section, and sub-tasks section
+  elements. This is both simpler (no event propagation needed) and avoids
+  an unnecessary full-tree DOM rebuild/flicker for what is a purely local,
+  non-persisted UI toggle; the shared `expandedIds` `Set` still ensures the
+  same task renders with the correct expand state the next time something
+  *else* triggers a full rebuild.
+- **Design decision — independent of search/filter:** per the issue's
+  explicitly-offered simpler alternative, expand/collapse state is **not**
+  coupled to `src/ui/searchFilter.ts`'s existing visibility logic, which is
+  left entirely unchanged. A task that matches an active search/filter (or
+  has a matching descendant) still renders in the list exactly as before —
+  collapsed by default, like every other task — rather than being
+  auto-expanded. This keeps the two features fully decoupled (simpler to
+  reason about and test) at the cost of needing one extra click to see
+  *why* a collapsed task matched; the user can always click its toggle.
+- **What stays visible while collapsed:** per the issue's guidance to
+  "show only the title," the completed checkbox and the toggle button are
+  also kept visible (not just the bare title) since hiding the only way to
+  mark a task complete, or to even find the expand control, would be poor
+  UX; everything else (priority select, delete button, description,
+  dates, references, sub-tasks/"Add sub-task") is hidden until expanded.
+- **Styling:** `src/style.css` adds `.task-item__toggle` (a small outlined
+  disclosure button matching the existing muted-text/accent-on-hover style
+  used elsewhere) and a `.task-item--collapsed` modifier (adds a little
+  extra bottom padding so a collapsed row doesn't look cramped); no new
+  selectors were needed for the expanded state since the previously-*only*
+  layout (`.task-item__main`, etc.) is reused unchanged once a task is
+  expanded.
+- **Testing:** `test/taskItem.test.ts` gained a `buildTaskItem expand/
+  collapse (issue #35)` suite covering: a task rendering collapsed by
+  default (toggle/checkbox/title visible, every other element `hidden`);
+  clicking the toggle expanding it (every element visible,
+  `aria-expanded="true"`); clicking it again re-collapsing it; a nested
+  sub-task defaulting to collapsed even while its parent is passed in
+  already-expanded (multi-level nesting); and that toggling one task does
+  not change a sibling task's expand state (independent toggling, verified
+  against the shared `expandedIds` set directly as well as via the DOM).
+  The pre-existing `buildTaskItem`/`renderApp` tests that exercise the
+  priority select, delete button, reference form, and "Add sub-task"
+  toggle continue to pass unmodified, since they drive those (now
+  `hidden`-while-collapsed) elements via `dispatchEvent` directly rather
+  than depending on visibility.
+- `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and
+  `npm run format:check` all pass.
+
 ## Deployment
 
 The app is deployed to **GitHub Pages** via the `deploy.yml` GitHub Actions
@@ -829,6 +921,20 @@ As a follow-up fix on [issue #23](https://github.com/rydevops/taskmanager/issues
   `npm test`, and `npm run build` all still pass; the PR is now a single
   commit with `mergeable_state: clean` and merges via "Rebase and merge"
   with no conflicts.
+
+As of [issue #35](https://github.com/rydevops/taskmanager/issues/35):
+
+- The task list now defaults every task/sub-task to a **collapsed** view
+  (title, completed checkbox, and an expand/collapse toggle only), with a
+  per-task toggle to reveal/hide its full detail independently at every
+  nesting level. See the new **Collapsed Task View** section above for the
+  full implementation and the design decisions made for the open questions
+  in the issue (no cross-reload persistence; shared-`Set` state threaded
+  through `buildTaskList`/`buildTaskItem` so it survives the existing
+  full-rebuild re-render pattern; in-place DOM toggling rather than a full
+  re-render; and independence from the search/filter visibility logic).
+- `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and
+  `npm run format:check` all pass.
 
 ## Next Steps (for the next agent)
 

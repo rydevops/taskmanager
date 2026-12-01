@@ -112,3 +112,129 @@ describe('buildTaskItem', () => {
     expect(descriptionRendered?.getAttribute('aria-label')).toMatch(/description/i);
   });
 });
+
+describe('buildTaskItem expand/collapse (issue #35)', () => {
+  let store: TaskStore;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    store = new TaskStore();
+  });
+
+  function detailElements(item: HTMLLIElement) {
+    return {
+      priority: item.querySelector<HTMLSelectElement>('.task-priority-select'),
+      delete: item.querySelector<HTMLButtonElement>('.task-item__delete'),
+      description: item.querySelector<HTMLDivElement>('.task-item__description-wrapper'),
+      dates: item.querySelector<HTMLDivElement>('.task-item__dates'),
+      references: item.querySelector<HTMLDivElement>('.task-item__references'),
+      subtasks: item.querySelector<HTMLDivElement>('.task-item__subtasks'),
+    };
+  }
+
+  it('renders collapsed by default, showing only the toggle, checkbox and title', () => {
+    const task = store.addTask({ title: 'Collapsed task', description: 'hidden by default' });
+    const item = buildTaskItem(task, store, () => {});
+
+    expect(item.classList.contains('task-item--collapsed')).toBe(true);
+    const toggle = item.querySelector<HTMLButtonElement>('.task-item__toggle');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+
+    const {
+      priority,
+      delete: deleteButton,
+      description,
+      dates,
+      references,
+      subtasks,
+    } = detailElements(item);
+    expect(priority?.hidden).toBe(true);
+    expect(deleteButton?.hidden).toBe(true);
+    expect(description?.hidden).toBe(true);
+    expect(dates?.hidden).toBe(true);
+    expect(references?.hidden).toBe(true);
+    expect(subtasks?.hidden).toBe(true);
+
+    // Title and checkbox remain visible.
+    expect(item.querySelector('.task-item__title-wrapper')).not.toBeNull();
+    expect(item.querySelector('input[type="checkbox"]')).not.toBeNull();
+  });
+
+  it('clicking the toggle expands the task, revealing its full detail', () => {
+    const task = store.addTask({ title: 'Expandable task', description: 'full detail' });
+    const item = buildTaskItem(task, store, () => {});
+    const toggle = item.querySelector<HTMLButtonElement>('.task-item__toggle');
+
+    toggle!.dispatchEvent(new Event('click', { bubbles: true }));
+
+    expect(item.classList.contains('task-item--expanded')).toBe(true);
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    const {
+      priority,
+      delete: deleteButton,
+      description,
+      dates,
+      references,
+      subtasks,
+    } = detailElements(item);
+    expect(priority?.hidden).toBe(false);
+    expect(deleteButton?.hidden).toBe(false);
+    expect(description?.hidden).toBe(false);
+    expect(dates?.hidden).toBe(false);
+    expect(references?.hidden).toBe(false);
+    expect(subtasks?.hidden).toBe(false);
+  });
+
+  it('clicking the toggle again re-collapses the task', () => {
+    const task = store.addTask({ title: 'Toggle twice' });
+    const item = buildTaskItem(task, store, () => {});
+    const toggle = item.querySelector<HTMLButtonElement>('.task-item__toggle');
+
+    toggle!.dispatchEvent(new Event('click', { bubbles: true }));
+    toggle!.dispatchEvent(new Event('click', { bubbles: true }));
+
+    expect(item.classList.contains('task-item--collapsed')).toBe(true);
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(detailElements(item).description?.hidden).toBe(true);
+  });
+
+  it('defaults nested sub-tasks to collapsed too, independent of the expanded parent', () => {
+    const parent = store.addTask({ title: 'Parent task' });
+    store.addTask({ title: 'Child task', description: 'child detail', parentId: parent.id });
+
+    const expandedIds = new Set<string>([parent.id]);
+    const item = buildTaskItem(parent, store, () => {}, undefined, expandedIds);
+
+    // Parent is expanded, so its subtasks section (and the nested child
+    // `<li>`) is visible...
+    const subtasksSection = item.querySelector<HTMLDivElement>('.task-item__subtasks');
+    expect(subtasksSection?.hidden).toBe(false);
+
+    // ...but the child itself still defaults to collapsed, since its id is
+    // not in `expandedIds`.
+    const childItem = subtasksSection!.querySelector<HTMLLIElement>('.task-item');
+    expect(childItem?.classList.contains('task-item--collapsed')).toBe(true);
+    expect(childItem?.querySelector('.task-item__description-wrapper')).toHaveProperty(
+      'hidden',
+      true,
+    );
+  });
+
+  it('toggling one task does not affect a sibling task’s expand state', () => {
+    const taskA = store.addTask({ title: 'Task A' });
+    const taskB = store.addTask({ title: 'Task B' });
+    const expandedIds = new Set<string>();
+
+    const itemA = buildTaskItem(taskA, store, () => {}, undefined, expandedIds);
+    const itemB = buildTaskItem(taskB, store, () => {}, undefined, expandedIds);
+
+    itemA
+      .querySelector<HTMLButtonElement>('.task-item__toggle')!
+      .dispatchEvent(new Event('click', { bubbles: true }));
+
+    expect(itemA.classList.contains('task-item--expanded')).toBe(true);
+    expect(itemB.classList.contains('task-item--collapsed')).toBe(true);
+    expect(expandedIds.has(taskA.id)).toBe(true);
+    expect(expandedIds.has(taskB.id)).toBe(false);
+  });
+});
