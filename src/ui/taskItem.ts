@@ -102,12 +102,23 @@ function buildMarkdownField(options: {
  * `visibleIds` restricts which sub-tasks are rendered in the nested list
  * (see `./searchFilter.ts`'s `getVisibleTaskIds`); pass `undefined` (the
  * default) to render every sub-task unfiltered.
+ *
+ * `expandedIds` is a mutable set of task ids currently expanded (see
+ * [issue #35](https://github.com/rydevops/taskmanager/issues/35)); a task id
+ * absent from the set renders collapsed (title only). The same `Set`
+ * instance is threaded down to every recursively-built sub-task so each
+ * task/sub-task's expand/collapse state is independent of its siblings and
+ * survives a full list rebuild (e.g. triggered by editing an unrelated
+ * task) without needing to re-render the whole app just to toggle one
+ * item - the toggle button mutates the set and updates this `<li>`'s own
+ * hidden attributes directly, in place.
  */
 export function buildTaskItem(
   task: Task,
   store: TaskStore,
   onChanged: () => void,
   visibleIds?: ReadonlySet<string>,
+  expandedIds: Set<string> = new Set(),
 ): HTMLLIElement {
   const item = document.createElement('li');
   item.className = 'task-item';
@@ -122,6 +133,10 @@ export function buildTaskItem(
 
   const mainRow = document.createElement('div');
   mainRow.className = 'task-item__main';
+
+  const toggleButton = document.createElement('button');
+  toggleButton.type = 'button';
+  toggleButton.className = 'task-item__toggle';
 
   const completedCheckbox = document.createElement('input');
   completedCheckbox.type = 'checkbox';
@@ -159,6 +174,7 @@ export function buildTaskItem(
     onChanged();
   });
 
+  mainRow.appendChild(toggleButton);
   mainRow.appendChild(completedCheckbox);
   mainRow.appendChild(titleField);
   mainRow.appendChild(prioritySelect);
@@ -177,13 +193,47 @@ export function buildTaskItem(
 
   const datesRow = buildDatesRow(task, store, onChanged);
   const referencesSection = buildReferencesSection(task, store, onChanged);
-  const subtasksSection = buildSubtasksSection(task, store, onChanged, visibleIds);
+  const subtasksSection = buildSubtasksSection(task, store, onChanged, visibleIds, expandedIds);
 
   item.appendChild(mainRow);
   item.appendChild(descriptionField);
   item.appendChild(datesRow);
   item.appendChild(referencesSection);
   item.appendChild(subtasksSection);
+
+  // Collapsed by default (see issue #35): only the toggle, completed
+  // checkbox, and title remain visible until the user expands this task.
+  // `applyExpanded` is also invoked directly by the toggle button's click
+  // handler below, so expanding/collapsing one task never rebuilds (or
+  // affects) any other task's DOM/expand state.
+  function applyExpanded(expanded: boolean): void {
+    item.classList.toggle('task-item--collapsed', !expanded);
+    item.classList.toggle('task-item--expanded', expanded);
+    toggleButton.setAttribute('aria-expanded', String(expanded));
+    toggleButton.setAttribute(
+      'aria-label',
+      `${expanded ? 'Collapse' : 'Expand'} details for "${task.title}"`,
+    );
+    toggleButton.textContent = expanded ? '▾' : '▸';
+    prioritySelect.hidden = !expanded;
+    deleteButton.hidden = !expanded;
+    descriptionField.hidden = !expanded;
+    datesRow.hidden = !expanded;
+    referencesSection.hidden = !expanded;
+    subtasksSection.hidden = !expanded;
+  }
+
+  toggleButton.addEventListener('click', () => {
+    const next = !expandedIds.has(task.id);
+    if (next) {
+      expandedIds.add(task.id);
+    } else {
+      expandedIds.delete(task.id);
+    }
+    applyExpanded(next);
+  });
+
+  applyExpanded(expandedIds.has(task.id));
 
   return item;
 }
@@ -316,6 +366,7 @@ function buildSubtasksSection(
   store: TaskStore,
   onChanged: () => void,
   visibleIds: ReadonlySet<string> | undefined,
+  expandedIds: Set<string>,
 ): HTMLDivElement {
   const section = document.createElement('div');
   section.className = 'task-item__subtasks';
@@ -327,7 +378,7 @@ function buildSubtasksSection(
     const childList = document.createElement('ul');
     childList.className = 'task-list task-list--nested';
     for (const child of children) {
-      childList.appendChild(buildTaskItem(child, store, onChanged, visibleIds));
+      childList.appendChild(buildTaskItem(child, store, onChanged, visibleIds, expandedIds));
     }
     section.appendChild(childList);
   }

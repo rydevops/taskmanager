@@ -30,6 +30,12 @@ export function renderApp(container: HTMLElement, store: TaskStore): void {
   container.innerHTML = '';
 
   let criteria: FilterCriteria = EMPTY_FILTER_CRITERIA;
+  // Expand/collapse state (see issue #35): transient UI state only, not
+  // persisted to the task store/localStorage - every task defaults to
+  // collapsed on each page load. Held in a `Set` that outlives individual
+  // `render()` calls so toggling (or any other change elsewhere that
+  // triggers a full list rebuild) never resets other tasks' expand state.
+  const expandedIds = new Set<string>();
 
   const shell = document.createElement('div');
   shell.className = 'app-shell';
@@ -82,7 +88,7 @@ export function renderApp(container: HTMLElement, store: TaskStore): void {
 
   function render(): void {
     listContainer.innerHTML = '';
-    listContainer.appendChild(buildTaskList(store, render, criteria));
+    listContainer.appendChild(buildTaskList(store, render, criteria, expandedIds));
   }
 
   render();

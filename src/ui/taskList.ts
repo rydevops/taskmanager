@@ -15,11 +15,19 @@ import { buildTaskItem } from './taskItem';
  * criteria (or have a matching descendant) are rendered; if there are tasks
  * but none are visible, a distinct "no results" message is shown instead of
  * the regular empty-list message.
+ *
+ * `expandedIds` is the set of task ids currently expanded (see
+ * [issue #35](https://github.com/rydevops/taskmanager/issues/35) and
+ * `taskItem.ts`'s `buildTaskItem`); every task defaults to collapsed
+ * (absent from the set). Callers that rebuild the list on every change
+ * (e.g. `ui.ts`'s `renderApp`) must pass the *same* `Set` instance across
+ * rebuilds so expand/collapse state survives unrelated re-renders.
  */
 export function buildTaskList(
   store: TaskStore,
   onChanged: () => void,
   criteria: FilterCriteria = EMPTY_FILTER_CRITERIA,
+  expandedIds: Set<string> = new Set(),
 ): HTMLUListElement {
   const list = document.createElement('ul');
   list.className = 'task-list';
@@ -43,7 +51,7 @@ export function buildTaskList(
     return list;
   }
   for (const task of tasks) {
-    list.appendChild(buildTaskItem(task, store, onChanged, visibleIds));
+    list.appendChild(buildTaskItem(task, store, onChanged, visibleIds, expandedIds));
   }
   return list;
 }
